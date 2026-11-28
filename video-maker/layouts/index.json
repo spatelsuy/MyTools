@@ -1,0 +1,98 @@
+[
+ {
+  "id": "ai-knowledge-term",
+  "name": "AI Knowledge Term",
+  "description": "Term number, name, description, illustration and key takeaway, as in The AI Knowledge Atlas.",
+  "sample": {
+   "heading": "MACHINE LEARNING",
+   "script": [
+    "Ever wonder how Netflix knows what you want to watch next? Or how Gmail catches spam before you ever see it? The answer is Machine Learning.",
+    "Machine Learning is a subset of AI where systems learn patterns from data and improve performance without being explicitly programmed. It uses statistical techniques to enable computers to make predictions or decisions.",
+    "Think of it like teaching a child through examples. Show enough pictures of men and women, and eventually they learn to tell them apart, without memorizing each picture.",
+    "So how does it work? ML algorithms learn patterns from data by adjusting internal parameters. Given training examples, the system identifies statistical relationships and builds a model that can make predictions on new, unseen data, without being explicitly programmed for each case.",
+    "Why use it? It enables data-driven decision making, automates pattern recognition at scale, and continuously improves accuracy with more data, reducing manual effort and human bias.",
+    "You'll find it in fraud detection in banking, product recommendation engines, email spam filtering, and predictive maintenance in manufacturing. Key techniques include Linear Regression, Decision Trees, Random Forest, SVM, k-NN, and Naive Bayes. Popular tools include scikit-learn, TensorFlow, PyTorch, Spark MLlib, and Weka.",
+    "The advantages? It automates repetitive decisions, scales to massive datasets, improves over time with more data, and reduces human error.",
+    "But there are challenges. It requires large, quality datasets, can be a black box, is prone to bias in training data, and is computationally expensive. And ethically, biased training data can lead to discriminatory outcomes, and a lack of transparency can affect people's lives.",
+    "Here's the key takeaway: ML enables computers to learn from data and improve without explicit programming.",
+    "Want to go deeper? Explore Deep Learning, Supervised Learning, Unsupervised Learning, and Reinforcement Learning.",
+    "All 150 essential AI terms are explained in The AI Knowledge Atlas, compiled by Suyash Patel, available on Google Play Books. Follow for the next term!"
+   ]
+  }
+ },
+ {
+  "id": "lesson-intro",
+  "name": "Lesson Introduction",
+  "description": "Course name, lesson number, title, a one-line summary and a “You will learn” panel.",
+  "sample": {
+   "heading": "LESSON 1 · FRACTIONS",
+   "script": [
+    "Welcome to Lesson 1. Today we are learning about fractions, and why they matter in everyday life.",
+    "A fraction is a way to show a part of a whole. It has two numbers: the top number counts the parts we have, and the bottom number says how many equal parts make the whole.",
+    "Why does this matter? Fractions help us share food, measure ingredients, read a clock and understand discounts in a shop.",
+    "In this lesson you will meet the parts of a fraction, see one worked example, and finish with a quick check.",
+    "Let's get started!"
+   ]
+  }
+ },
+ {
+  "id": "learning-objectives",
+  "name": "Learning Objectives",
+  "description": "A heading and three numbered goals: what learners will be able to do by the end.",
+  "sample": {
+   "heading": "LESSON 1 · LEARNING OBJECTIVES",
+   "script": [
+    "Welcome back. Before we begin, let's look at what you will be able to do by the end of this lesson.",
+    "First, you will explain what a fraction is in your own words.",
+    "Second, you will recognise fractions in real examples, such as half a pizza or a quarter of an hour.",
+    "Third, you will apply what you learned to solve a simple problem with fractions.",
+    "If you can do all three, you have met the goals of this lesson."
+   ]
+  }
+ },
+ {
+  "id": "concept-explainer",
+  "name": "Concept Explainer",
+  "description": "A concept name with a Definition panel and an Example panel.",
+  "sample": {
+   "heading": "KEY CONCEPT · FRACTION",
+   "script": [
+    "Ever cut a pizza into slices and shared it with friends? Then you have already used fractions.",
+    "A fraction is a number that shows part of a whole. For example, if a pizza is cut into four equal slices and you eat one, you have eaten one quarter.",
+    "Think of it like sharing: the bottom number tells you how many equal pieces there are, and the top number tells you how many pieces you take.",
+    "Remember, equal parts matter. If the slices are not the same size, the fraction does not work."
+   ]
+  }
+ },
+ {
+  "id": "quick-quiz",
+  "name": "Quick Quiz",
+  "description": "A topic opening card, then for each question one scene with the question and its options (A, B, C and so on), and one with the answer and explanation.",
+  "sample": {
+   "heading": "QUICK QUIZ · FRACTIONS",
+   "script": [
+    "Question 1: A pizza is cut into four equal slices and you eat one slice. Which fraction of the pizza did you eat? A, one half. B, one quarter. C, one third. D, four quarters.",
+    "Answer 1: The answer is B, one quarter. One slice out of four equal slices is written as one over four.",
+    "Question 2: In the fraction three over five, what does the bottom number tell us? A, how many parts we have. B, how many equal parts make the whole. C, the size of each part in centimetres. D, nothing at all.",
+    "Answer 2: The answer is B, how many equal parts make the whole. The bottom number is called the denominator, and the top number counts the parts we have.",
+    "Question 3: Which of these fractions is the largest? A, one quarter. B, one third. C, one half. D, one fifth.",
+    "Answer 3: The answer is C, one half. When the top number is the same, the smaller the bottom number, the bigger the pieces."
+   ]
+  }
+ },
+ {
+  "id": "step-by-step",
+  "name": "Step-by-Step",
+  "description": "A task name and three numbered steps, each with a short title and detail.",
+  "sample": {
+   "heading": "HOW TO · ADD FRACTIONS",
+   "script": [
+    "In this video you will learn how to add two fractions that have the same bottom number, in three simple steps.",
+    "Step one. Check that the bottom numbers, called denominators, are the same. For example, one fifth plus two fifths.",
+    "Step two. Add the top numbers, called numerators. One plus two makes three.",
+    "Step three. Keep the bottom number the same and write the answer. One fifth plus two fifths equals three fifths.",
+    "That is all there is to it. Try one on your own, then check your answer."
+   ]
+  }
+ }
+]

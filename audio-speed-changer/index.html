@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audio Speed Changer | SPBasic Tools</title>
+  <meta name="description" content="Speed up or slow down an audio file and download it as WAV or WebM. Runs locally in your browser, nothing is uploaded.">
+
+  <!-- Favicons & App Icons -->
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="../favicon-32x32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="../favicon-16x16.png" type="image/png" sizes="16x16">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="manifest" href="../site.webmanifest">
+
+  <link rel="stylesheet" href="../common.css">
+  <link rel="stylesheet" href="/audio-speed-changer/style.css">
+  <script src="../header.js"></script>
+</head>
+<body>
+  <site-header root="../" active="tools"></site-header>
+
+  <main class="page">
+    <section class="intro">
+      <h1>Audio Speed Changer</h1>
+      <p class="intro-copy">Choose an audio file, set the playback speed, and download the result as WAV or WebM.</p>
+      <p class="intro-copy">Everything runs locally in your browser. Your audio is never uploaded, stored, or sent to any external service.</p>
+    </section>
+
+    <section class="card">
+      <div class="control-group">
+        <label for="audioFile">1. Select audio file (MP3, WAV, M4A, etc.)</label>
+        <div class="drop" id="dropZone">
+          <p class="drop-text">Drag &amp; drop an audio file here, or choose one</p>
+          <input type="file" id="audioFile" accept="audio/*">
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label for="speedSlider">2. Playback speed: <span id="speedValue">1.00</span>x</label>
+        <input type="range" id="speedSlider" min="0.5" max="2.0" step="0.05" value="1.00">
+      </div>
+
+      <div class="durations" id="durations" hidden>
+        <div class="dur">
+          <span class="dur-label">Original duration</span>
+          <span class="dur-value" id="origDuration">0:00</span>
+        </div>
+        <div class="dur">
+          <label class="dur-label" for="newDuration">New duration (m:ss, editable)</label>
+          <input class="dur-input" id="newDuration" type="text" inputmode="numeric" value="0:00" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label for="formatSelect">3. Download format</label>
+        <select id="formatSelect">
+          <option value="wav">WAV (lossless, larger file)</option>
+          <option value="webm">WebM (compressed, smaller file)</option>
+        </select>
+        <p class="hint" id="formatHint" hidden></p>
+      </div>
+
+      <button class="btn" id="processBtn" disabled>Process &amp; Listen</button>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <audio id="previewPlayer" controls></audio>
+      <button class="btn" id="downloadBtn" hidden>Download WAV</button>
+    </section>
+  </main>
+
+  <script src="/audio-speed-changer/app.js"></script>
+</body>
+</html>

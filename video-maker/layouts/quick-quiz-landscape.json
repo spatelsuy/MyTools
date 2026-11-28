@@ -1,0 +1,175 @@
+{
+ "bg": "#ffffff",
+ "size": [
+  1920,
+  1080
+ ],
+ "theme": {
+  "navy": "#1d3557",
+  "gold": "#e63946",
+  "grey": "#5a6575",
+  "yel": "#f1c453",
+  "font": "Arial,Helvetica,sans-serif",
+  "brand": "QUICK QUIZ"
+ },
+ "scene": {
+  "bars": true,
+  "brand": true,
+  "network": true
+ },
+ "els": [
+  {
+   "t": "rect",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 14,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "rect",
+   "x": 0,
+   "y": 1070,
+   "w": 1920,
+   "h": 10,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "text",
+   "text": "QUICK QUIZ",
+   "x": 100,
+   "y": 149,
+   "w": 820,
+   "h": 54,
+   "size": 36,
+   "color": "grey",
+   "weight": "bold",
+   "align": "left",
+   "fit": true,
+   "name": "Series name"
+  },
+  {
+   "t": "rect",
+   "x": 100,
+   "y": 222,
+   "w": 292,
+   "h": 4,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "text",
+   "text": "TEST YOURSELF",
+   "x": 100,
+   "y": 245,
+   "w": 820,
+   "h": 84,
+   "size": 56,
+   "color": "gold",
+   "weight": "bold",
+   "align": "left",
+   "fit": true,
+   "name": "Quiz label"
+  },
+  {
+   "t": "text",
+   "text": "Your Topic Here",
+   "x": 100,
+   "y": 339,
+   "w": 820,
+   "h": 380,
+   "size": 100,
+   "color": "navy",
+   "weight": "bold",
+   "align": "left",
+   "fit": true,
+   "name": "Topic"
+  },
+  {
+   "t": "rect",
+   "x": 100,
+   "y": 738,
+   "w": 124,
+   "h": 5,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "text",
+   "text": "Three questions to check what you have learned",
+   "x": 100,
+   "y": 761,
+   "w": 820,
+   "h": 110,
+   "size": 40,
+   "color": "grey",
+   "weight": "normal",
+   "align": "left",
+   "fit": true,
+   "name": "Subtitle"
+  },
+  {
+   "t": "rect",
+   "x": 980,
+   "y": 90,
+   "w": 840,
+   "h": 850,
+   "fill": "navy",
+   "r": 48,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "text",
+   "text": "HOW IT WORKS",
+   "x": 1016,
+   "y": 104,
+   "w": 768,
+   "h": 64,
+   "size": 38,
+   "color": "yel",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Panel heading"
+  },
+  {
+   "t": "text",
+   "text": "Read the question, pause the video, then choose your answer. The answer and a short explanation follow each question.",
+   "x": 1016,
+   "y": 168,
+   "w": 768,
+   "h": 758,
+   "size": 54,
+   "color": "#ffffff",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Panel text"
+  },
+  {
+   "t": "text",
+   "text": "Pause the video and think before you answer",
+   "x": 60,
+   "y": 980,
+   "w": 1800,
+   "h": 46,
+   "size": 30,
+   "color": "grey",
+   "weight": "normal",
+   "align": "center",
+   "fit": true,
+   "name": "Footer"
+  }
+ ]
+}

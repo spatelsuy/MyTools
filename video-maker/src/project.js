@@ -1,0 +1,259 @@
+// Save and load a whole project (size, layout, script, audio, scenes).
+import { state } from './state.js';
+import { applyTheme } from './card-render.js';
+import { $, status } from './dom.js';
+import { dlFile } from './download.js';
+import { initImgs, renderProps } from './layout-editor.js';
+import { loadMedia } from './media.js';
+import { showVoice, stopAudio } from './playback.js';
+import { renderScenes } from './scenes-panel.js';
+import { findPauses } from './script.js';
+import { renderTheme } from './toolbar.js';
+import { fmt } from './util.js';
+import { go, setLayout, setSize } from './wizard.js';
+
+/* ---------- Save and load a whole project: size, layout, script, voice-over and scenes ---------- */
+const PROJ = 'video-maker-project';
+
+function toDataURL(b) {
+  return new Promise(function (res, rej) {
+    var r = new FileReader();
+    r.onload = function () {
+      res(r.result);
+    };
+    r.onerror = function () {
+      rej(r.error);
+    };
+    r.readAsDataURL(b);
+  });
+}
+
+function fromDataURL(u, name, type) {
+  return fetch(u)
+    .then(function (r) {
+      return r.blob();
+    })
+    .then(function (b) {
+      return new File([b], name, { type: type || b.type });
+    });
+}
+
+async function saveProject() {
+  try {
+    status('Preparing the project file…');
+    var lay = JSON.parse(
+        JSON.stringify(state.LAY, function (k, v) {
+          return k.charAt(0) === '_' ? undefined : v;
+        })
+      ),
+      scenes = [],
+      i,
+      j;
+    for (i = 0; i < state.SC.length; i++) {
+      var s = state.SC[i],
+        imgs = [];
+      for (j = 0; j < (s.imgs || []).length; j++) {
+        var o = s.imgs[j];
+        if (!o.file) continue;
+        var m = {
+          name: o.file.name || 'media',
+          type: o.file.type || '',
+          data: await toDataURL(o.file),
+        };
+        if (o.p) m.p = o.p;
+        imgs.push(m);
+      }
+      scenes.push({
+        kind: s.kind,
+        label: s.label,
+        bullets: s.bullets,
+        f: s.f,
+        si: s.si,
+        sf: s.sf,
+        sT: s.sT,
+        sents: s.sents,
+        wc: s.wc,
+        t0: s.t0,
+        t1: s.t1,
+        box: s.box,
+        boxc: s.boxc,
+        num: s.num,
+        op: s.op || 30,
+        pb: s.pb,
+        imgs: imgs,
+      });
+    }
+    var audio = null;
+    if (state.VOICE && state.VOICEFILE)
+      audio = {
+        name: state.VOICEFILE.name || 'voice-over',
+        type: state.VOICEFILE.type || '',
+        duration: state.VOICE.duration,
+        data: await toDataURL(state.VOICEFILE),
+      };
+    var proj = {
+      format: PROJ,
+      version: 1,
+      savedAt: new Date().toISOString(),
+      size: [state.W, state.H],
+      layout: lay,
+      script: { heading: $('hd').value, text: $('scr').value },
+      settings: { cardSeconds: +$('st').value || 4, sceneUnderline: $('stl').checked },
+      audio: audio,
+      scenes: scenes,
+    };
+    var name =
+      (($('hd').value || 'video')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'video') + '-project.json';
+    dlFile(new Blob([JSON.stringify(proj, null, 1)], { type: 'application/json' }), name);
+  } catch (e) {
+    status('Couldn’t save the project (' + ((e && e.message) || e) + ').');
+  }
+}
+
+async function loadProject(j) {
+  if (j.version > 1) throw new Error('it was saved by a newer version of this app');
+  var sz = j.size,
+    L0 = j.layout;
+  if (!Array.isArray(sz) || !(sz[0] >= 320 && sz[0] <= 2560 && sz[1] >= 320 && sz[1] <= 2560))
+    throw new Error('the video size is missing');
+  if (!L0 || !Array.isArray(L0.els) || !L0.theme) throw new Error('the layout is missing');
+  status('Loading the project…');
+  var scs = [],
+    skipped = 0,
+    i,
+    k;
+  for (i = 0; i < (j.scenes || []).length; i++) {
+    var s = j.scenes[i],
+      imgs = [],
+      bl = Array.isArray(s.bullets) ? s.bullets.map(String) : [];
+    for (k = 0; k < (s.imgs || []).length; k++) {
+      var m = s.imgs[k],
+        o = await loadMedia(await fromDataURL(m.data, m.name, m.type));
+      if (o.err) {
+        skipped++;
+        continue;
+      }
+      if (m.p) o.p = m.p;
+      imgs.push(o);
+    }
+    scs.push({
+      kind: s.kind === 'q' || s.kind === 'a' ? s.kind : undefined,
+      label: String(s.label || ''),
+      bullets: bl,
+      f:
+        Array.isArray(s.f) && s.f.length === bl.length
+          ? s.f
+          : bl.map(function (_, n) {
+              return n / bl.length;
+            }),
+      si: Array.isArray(s.si) && s.si.length === bl.length ? s.si.map(Number) : undefined,
+      sf: Array.isArray(s.sf) && s.sf.length === bl.length ? s.sf.map(Number) : undefined,
+      sT: Array.isArray(s.sT) && s.sT.length === bl.length ? s.sT.map(Number) : null,
+      sents: Array.isArray(s.sents) ? s.sents.map(String) : undefined,
+      wc: s.wc || bl.join(' ').split(/\s+/).length,
+      t0: +s.t0 || 0,
+      t1: +s.t1 || 1,
+      box: s.box,
+      boxc: s.boxc,
+      num: s.num,
+      op: +s.op || +(j.settings && j.settings.backgroundOpacity) || 30,
+      pb: Array.isArray(s.pb)
+        ? s.pb.map(function (p) {
+            return p ? { x: +p.x || 0, y: +p.y || 0, r: +p.r || 0 } : null;
+          })
+        : undefined,
+      imgs: imgs,
+    });
+  }
+  var buf = null,
+    af = null;
+  if (j.audio && j.audio.data) {
+    state.AC = state.AC || new (window.AudioContext || window.webkitAudioContext)();
+    af = await fromDataURL(j.audio.data, j.audio.name || 'voice-over', j.audio.type);
+    buf = await state.AC.decodeAudioData(await af.arrayBuffer());
+  }
+  state.playing = false;
+  stopAudio();
+  $('play').textContent = 'Play';
+  setSize(sz[0], sz[1]);
+  state.LAY = L0;
+  state.LAY.size = [state.W, state.H];
+  state.LAY.bg = state.LAY.bg || '#ffffff';
+  state.SEL = -1;
+  state.MSEL = null;
+  initImgs();
+  applyTheme();
+  renderTheme();
+  renderProps();
+  var sc = j.script || {},
+    se = j.settings || {};
+  $('scr').value = sc.text || '';
+  $('hd').value = sc.heading || '';
+  state.hdTouched = true;
+  $('st').value = se.cardSeconds || 4;
+  $('stl').checked = se.sceneUnderline !== false;
+  if (buf) {
+    state.VOICE = buf;
+    state.VOICEFILE = af;
+    state.D = buf.duration;
+    state.TOT = state.D + 1;
+    state.pauses = findPauses(buf);
+  } else {
+    state.VOICE = null;
+    state.VOICEFILE = null;
+    state.D = 60;
+    state.TOT = 61;
+    state.pauses = [];
+  }
+  state.SC = scs;
+  showVoice();
+  renderScenes();
+  $('dhint').hidden = true;
+  state.MAXS = 6;
+  go(3);
+  status(
+    'Project loaded: ' +
+      scs.length +
+      ' scene' +
+      (scs.length === 1 ? '' : 's') +
+      (buf ? ', voice-over (' + fmt(state.D) + ')' : ', no voice-over') +
+      '.' +
+      (skipped ? ' ' + skipped + ' background file(s) could not be opened.' : '')
+  );
+}
+
+export function openLayoutFile(f, onLayout) {
+  return f
+    .text()
+    .then(function (t) {
+      var j = JSON.parse(t);
+      if (j && j.format === PROJ) return loadProject(j);
+      setLayout(j);
+      onLayout();
+      status('Layout loaded.');
+    })
+    .catch(function (e) {
+      status(
+        e && typeof e === 'object' && !(e instanceof SyntaxError)
+          ? 'Couldn’t load that project: ' + e.message + '.'
+          : 'That file isn’t a layout or project saved from this app.'
+      );
+    });
+}
+
+/** Attach the event handlers for this part of the page. Called once from main.js. */
+export function bindProject() {
+  $('lfile').onchange = function (ev) {
+    var f = ev.target.files[0];
+    if (f)
+      openLayoutFile(f, function () {
+        $('dhint').hidden = true;
+        go(3);
+      });
+    ev.target.value = '';
+  };
+  $('saveproj').onclick = saveProject;
+}

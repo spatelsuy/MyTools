@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Words appear as the audio plays</title>
+<style>
+:root{--bg:#eef0f4;--surface:#fff;--ink:#17202e;--muted:#5d6878;--line:#d3d8e0;--accent:#2d4bff;--accent-ink:#fff;--hl:#ffe9a8}
+@media (prefers-color-scheme:dark){:root{--bg:#10141c;--surface:#192030;--ink:#e8ecf3;--muted:#99a4b5;--line:#2c3547;--accent:#7b90ff;--accent-ink:#10141c;--hl:#5a4a12;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 20px 50px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:start}
+@media (max-width:820px){main{grid-template-columns:1fr}}
+h1{font-size:clamp(22px,3vw,30px);margin:0;grid-column:1/-1}.sub{margin:0;color:var(--muted);grid-column:1/-1}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+textarea,select,input[type=file]{font:inherit;color:var(--ink)}
+textarea{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);width:100%;resize:vertical;min-height:220px}
+select{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;border-radius:6px;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.status{font-size:14px;color:var(--muted);min-height:21px}
+.stage{min-height:300px;max-height:70vh;overflow:auto;font-size:26px;line-height:1.6}
+.stage p{margin:0 0 .8em}.w{border-radius:4px;cursor:pointer}.w.cur{background:var(--hl)}
+.m1 .w{display:none}.m1 .w.on{display:inline}.m2 .w{visibility:hidden}.m2 .w.on{visibility:visible}.m3 .w{opacity:.3}.m3 .w.on{opacity:1}
+.time{color:var(--muted);font-variant-numeric:tabular-nums;min-width:96px;text-align:right}
+</style></head><body><main>
+<h1>Words appear as the audio plays</h1>
+<p class="sub">Paste your text, add the audio, and press Play. Each word appears when it is spoken.</p>
+<section class="panel">
+  <label class="f">Your text (blank line between paragraphs)<textarea id="txt" placeholder="Paste or type the text that is spoken in the audio"></textarea></label>
+  <label class="f">Audio file (.webm, .mp3, .wav, .m4a)<input id="aud" type="file" accept="audio/*,video/webm,.webm"></label>
+  <div class="row"><button id="go" class="primary">Match audio to text</button></div>
+  <div class="status" id="status" role="status">Add your text and audio.</div>
+</section>
+<section class="panel">
+  <div class="row"><button id="play" class="primary" disabled>Play</button><input id="seek" type="range" min="0" max="1000" value="0" style="flex:1;min-width:120px" aria-label="Seek" disabled><span class="time" id="time">0:00 / 0:00</span></div>
+  <div class="row"><label class="f" style="flex:1;min-width:150px">Display<select id="mode"><option value="m1">Words appear and the text grows</option><option value="m2">Words appear in place</option><option value="m3">Show all, highlight as spoken</option></select></label>
+  <label class="f" style="flex:1;min-width:150px">Timing shift: <span id="offv">0 ms</span><input id="off" type="range" min="-1000" max="1000" step="50" value="0"></label></div>
+  <div class="stage m1" id="out" aria-live="off"></div>
+</section></main>
+<script>
+(function(){
+var $ = function(id){ return document.getElementById(id); };
+
+var AC = null, BUF = null, src = null;        // Web Audio: context, decoded audio, playing source
+var duration = 0, pos = 0, tStart = 0, playing = false;
+var WEL = [], WT = [];                        // one <span> per word, and the time (seconds) each word is spoken
+var shown = -1, cur = -1;                     // last word shown, word highlighted now
+
+function status(m){ $('status').textContent = m; }
+function fmt(s){ s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+/* ---------- 1. How long does a word take to say? ----------
+   Roughly one unit per syllable, plus extra for numbers and for the pause a comma or full stop brings. */
+function syllables(w){
+  var m = w.toLowerCase().replace(/[^a-z]/g, '').match(/[aeiouy]+/g);
+  return Math.max(1, m ? m.length : 1);
+}
+function weight(tok){
+  var w = .5 + syllables(tok);
+  if (/\d/.test(tok)) w += 2.5;
+  if (/[,;:]["”')\]]*$/.test(tok)) w += .5;
+  else if (/[.?!]["”')\]]*$/.test(tok)) w += .9;
+  return w;
+}
+
+/* ---------- 2. Listen to the audio: where does speech start, end, and pause? ----------
+   Cut the audio into 40 ms slices and measure the loudness of each. A slice is "quiet" if it is far below
+   the loud parts. Quiet runs of 0.3 s or more are pauses (usually between sentences). */
+function analyse(buf){
+  var FR = .04, ch = buf.getChannelData(0), win = Math.round(buf.sampleRate * FR), n = Math.floor(ch.length / win);
+  var e = new Float32Array(n), i, j;
+  for (i = 0; i < n; i++){ var s = 0; for (j = 0; j < win; j += 4){ var v = ch[i * win + j]; s += v * v; } e[i] = Math.sqrt(s / (win / 4)); }
+  var sorted = Array.prototype.slice.call(e).sort(function(a, b){ return a - b; });
+  var thr = Math.max(.004, (sorted[Math.floor(n * .95)] || .1) * .06);       // 6% of a "loud" level
+  var first = -1, last = -1;
+  for (i = 0; i < n; i++) if (e[i] >= thr){ if (first < 0) first = i; last = i; }
+  if (first < 0) throw new Error('the audio is silent');
+  var pauses = [], st = -1;
+  for (i = first; i <= last; i++){
+    var quiet = e[i] < thr;
+    if (quiet && st < 0) st = i;
+    if (!quiet && st >= 0){ if ((i - st) * FR >= .3) pauses.push({ a: st * FR, b: i * FR }); st = -1; }
+  }
+  return { start: first * FR, end: (last + 1) * FR, pauses: pauses };      // pause = {a: starts, b: ends} in seconds
+}
+
+/* ---------- 3. Turn the text into paragraphs, sentences and one <span> per word ---------- */
+function prepare(){
+  var paras = $('txt').value.replace(/\r/g, '').trim().split(/\n\s*\n/).map(function(p){ return p.trim(); }).filter(Boolean);
+  var box = $('out'), sents = [];
+  box.textContent = ''; WEL = []; shown = -1; cur = -1;
+  paras.forEach(function(p){
+    var el = document.createElement('p'), cs = { wi: [], w: [] };
+    p.split(/\s+/).forEach(function(tok){
+      var span = document.createElement('span');
+      span.className = 'w'; span.textContent = tok;
+      el.appendChild(span); el.appendChild(document.createTextNode(' '));
+      cs.wi.push(WEL.length); cs.w.push(weight(tok)); WEL.push(span);
+      if (/[.?!]["”')\]]*$/.test(tok)){ sents.push(cs); cs = { wi: [], w: [] }; }      // a sentence ends here
+    });
+    if (cs.wi.length) sents.push(cs);                                              // paragraph end also ends a sentence
+    box.appendChild(el);
+  });
+  return sents;
+}
+
+/* ---------- 4. Match the text to the audio ----------
+   a) Guess: spread the sentences over the speech by their weight (longer sentence = more time).
+   b) Correct: for each sentence start, look for a real pause close to the guess (within 2 s). Prefer long
+      pauses and near ones. If found, the sentence starts where that pause ends and the previous one stops where
+      it begins. The guess for everything after is then redone from that fixed point, so errors do not pile up.
+   c) Inside a sentence, the words share its time by weight. */
+function schedule(sents, a){
+  var tot = 0;
+  sents.forEach(function(s){ s.cw = tot; s.tw = s.w.reduce(function(x, y){ return x + y; }, 0); tot += s.tw; });
+  var aT = a.start, aW = 0;                       // last fixed point: time, and text weight before it
+  sents.forEach(function(s, k){
+    s.t0 = aT + (s.cw - aW) / (tot - aW) * (a.end - aT); s.tEnd = null;
+    if (!k) return;
+    var near = s.t0, best = null, bs = -1e9;
+    a.pauses.forEach(function(q){
+      var dx = Math.abs((q.a + q.b) / 2 - near);
+      if (dx <= 2 && q.b > sents[k - 1].t0 + .3){ var sc = (q.b - q.a) - .4 * dx; if (sc > bs){ bs = sc; best = q; } }
+    });
+    if (best){ s.t0 = best.b; sents[k - 1].tEnd = best.a; aT = best.b; aW = s.cw; }
+  });
+  WT = new Array(WEL.length).fill(0);
+  sents.forEach(function(s, k){
+    var end = s.tEnd != null ? s.tEnd : (sents[k + 1] ? sents[k + 1].t0 : a.end), c = 0;
+    end = Math.max(end, s.t0 + .1);
+    s.wi.forEach(function(wi, j){ WT[wi] = s.t0 + c / s.tw * (end - s.t0); c += s.w[j]; });
+  });
+  for (var i = 1; i < WT.length; i++) if (WT[i] < WT[i - 1]) WT[i] = WT[i - 1];     // never go backwards
+}
+
+function match(){
+  if (!BUF){ status('Add an audio file first.'); return; }
+  if (!$('txt').value.trim()){ status('Add your text first.'); return; }
+  stop(); pos = 0;
+  var sents = prepare();
+  try{
+    var a = analyse(BUF);
+    schedule(sents, a);
+    status('Matched using ' + a.pauses.length + ' pauses in the audio. Press Play, or click any word to jump to it.');
+    $('play').disabled = false; $('seek').disabled = false;
+  }catch(err){ status('Could not match: ' + (err && err.message || 'error')); }
+  paint(0);
+}
+
+/* ---------- 5. Play, and show the words that have been spoken ---------- */
+function lastIdx(t){                               // binary search: the last word whose time is <= t
+  var lo = 0, hi = WT.length - 1, r = -1;
+  while (lo <= hi){ var m = (lo + hi) >> 1; if (WT[m] <= t){ r = m; lo = m + 1; } else hi = m - 1; }
+  return r;
+}
+function paint(t){
+  var idx = WT.length ? lastIdx(t + (+$('off').value) / 1000) : -1, i;
+  if (idx > shown){ for (i = shown + 1; i <= idx; i++) WEL[i].classList.add('on'); }
+  else if (idx < shown){ for (i = shown; i > idx; i--) WEL[i].classList.remove('on'); }
+  shown = idx;
+  if (cur !== idx){
+    if (cur >= 0 && WEL[cur]) WEL[cur].classList.remove('cur');
+    if (idx >= 0){ WEL[idx].classList.add('cur'); if (playing && WEL[idx].scrollIntoView) WEL[idx].scrollIntoView({ block: 'nearest' }); }
+    cur = idx;
+  }
+  $('time').textContent = fmt(t) + ' / ' + fmt(duration);
+  $('seek').value = duration ? Math.round(t / duration * 1000) : 0;
+}
+function stop(){ if (src){ try{ src.stop(); }catch(e){} src = null; } playing = false; $('play').textContent = 'Play'; }
+function start(){
+  if (!BUF) return;
+  AC.resume(); src = AC.createBufferSource(); src.buffer = BUF; src.connect(AC.destination);
+  src.start(0, Math.min(pos, Math.max(0, duration - .01)));
+  tStart = AC.currentTime - pos; playing = true; $('play').textContent = 'Pause'; requestAnimationFrame(tick);
+}
+function tick(){
+  if (!playing) return;
+  pos = AC.currentTime - tStart;                   // the audio clock drives the words, so they cannot drift
+  if (pos >= duration){ stop(); pos = 0; paint(duration); return; }
+  paint(pos); requestAnimationFrame(tick);
+}
+function seekTo(t){ pos = Math.max(0, Math.min(duration, t)); if (playing){ stop(); start(); } paint(pos); }
+
+$('play').onclick = function(){ if (playing){ stop(); return; } if (pos >= duration - .05) pos = 0; start(); };
+$('seek').oninput = function(){ seekTo($('seek').value / 1000 * duration); };
+$('out').onclick = function(e){ var i = WEL.indexOf(e.target); if (i >= 0) seekTo(WT[i] - (+$('off').value) / 1000); };
+$('mode').onchange = function(){ $('out').className = 'stage ' + $('mode').value; };
+$('off').oninput = function(){ $('offv').textContent = $('off').value + ' ms'; paint(pos); };
+$('go').onclick = match;
+$('aud').onchange = async function(e){
+  var f = e.target.files[0]; if (!f) return;
+  stop(); status('Reading the audio…');
+  try{
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    BUF = await AC.decodeAudioData(await f.arrayBuffer());
+    duration = BUF.duration; pos = 0;
+    status('Audio loaded (' + fmt(duration) + ').');
+    if ($('txt').value.trim()) match();
+  }catch(err){ status('Could not read that audio file (' + (err && err.message || 'error') + '). Try desktop Chrome or Edge.'); }
+};
+})();
+</script></body></html>

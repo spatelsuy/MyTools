@@ -97,15 +97,84 @@
         transform:translateY(7px) rotate(45deg);
     }
 
+    /* ---------- Category tabs ---------- */
+    .tabs-wrap{
+        background:var(--surface);
+        border-bottom:1px solid var(--line);
+        position:sticky;
+        top:0;
+        z-index:5;
+    }
+    .tabs{
+        display:flex;
+        gap:4px;
+        max-width:1100px;
+        margin:0 auto;
+        padding:0 32px;
+        overflow-x:auto;
+        scrollbar-width:none;
+    }
+    .tabs::-webkit-scrollbar{ display:none; }
+    .tab{
+        flex:0 0 auto;
+        display:inline-flex;
+        align-items:center;
+        gap:8px;
+        padding:14px 16px;
+        border:0;
+        border-bottom:3px solid transparent;
+        background:none;
+        font:inherit;
+        font-size:14px;
+        font-weight:600;
+        color:var(--muted);
+        cursor:pointer;
+        white-space:nowrap;
+        transition:color .15s ease, border-color .15s ease;
+    }
+    .tab:hover{ color:var(--ink); }
+    .tab:focus-visible{
+        outline:2px solid var(--accent);
+        outline-offset:-2px;
+        border-radius:6px;
+    }
+    .tab[aria-selected="true"]{
+        color:var(--accent);
+        border-bottom-color:var(--accent);
+    }
+    .tab-count{
+        font-size:12px;
+        font-weight:600;
+        min-width:22px;
+        padding:1px 7px;
+        border-radius:999px;
+        text-align:center;
+        background:var(--bg);
+        color:var(--muted);
+    }
+    .tab[aria-selected="true"] .tab-count{
+        background:var(--accent-soft);
+        color:var(--accent);
+    }
+    .tab-intro{
+        max-width:1100px;
+        margin:0 auto;
+        padding:24px 32px 0;
+        color:var(--muted);
+        font-size:14px;
+    }
+    .tab-intro strong{ color:var(--ink); font-size:18px; display:block; margin-bottom:2px; letter-spacing:-0.01em; }
+
     /* ---------- Tools grid ---------- */
     .tools{
         display:grid;
         grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
         gap:18px;
-        padding:40px 32px;
+        padding:24px 32px 40px;
         max-width:1100px;
         margin:0 auto;
     }
+    .tool-link[hidden]{ display:none; }
     .tool-link{
         text-decoration:none;
         color:inherit;
@@ -183,7 +252,10 @@
         .hero{ padding:40px 16px 24px; }
         .hero h1{ font-size:28px; }
         .hero p{ font-size:15px; }
-        .tools{ grid-template-columns:1fr; padding:24px 18px; gap:14px; }
+        .tabs{ padding:0 10px; }
+        .tab{ padding:12px 12px; }
+        .tab-intro{ padding:18px 18px 0; }
+        .tools{ grid-template-columns:1fr; padding:18px 18px 28px; gap:14px; }
         .tool-card{ min-height:auto; }
     }
 </style>
@@ -201,99 +273,123 @@
     </div>
 </div>
 
-<div class="tools" id="toolsGrid">
-    <a href="/PDFMerger" class="tool-link" data-name="pdf merger combine files document">
+<div class="tabs-wrap">
+    <div class="tabs" role="tablist" aria-label="Tool categories" id="tabs">
+        <button class="tab" role="tab" id="tab-all" data-tab="all" aria-selected="true" aria-controls="toolsGrid" type="button">All tools <span class="tab-count"></span></button>
+        <button class="tab" role="tab" id="tab-documents" data-tab="documents" aria-selected="false" aria-controls="toolsGrid" tabindex="-1" type="button">PDF &amp; Documents <span class="tab-count"></span></button>
+        <button class="tab" role="tab" id="tab-media" data-tab="media" aria-selected="false" aria-controls="toolsGrid" tabindex="-1" type="button">Image, Audio &amp; Video <span class="tab-count"></span></button>
+        <button class="tab" role="tab" id="tab-utilities" data-tab="utilities" aria-selected="false" aria-controls="toolsGrid" tabindex="-1" type="button">Productivity &amp; Utilities <span class="tab-count"></span></button>
+    </div>
+</div>
+<div class="tab-intro" id="tabIntro" aria-live="polite"></div>
+
+<div class="tools" id="toolsGrid" role="tabpanel" aria-labelledby="tab-all">
+    <a href="/PDFMerger" class="tool-link" data-cat="documents" data-name="pdf merger combine files document">
         <div class="tool-card">
             <span class="badge">PDF</span>
             <h3>PDF Merger</h3>
             <p>Combine multiple PDF files instantly.</p>
         </div>
     </a>
-    <a href="/PDFSplitter" class="tool-link" data-name="pdf splitter extract cut separate pages document">
+    <a href="/PDFSplitter" class="tool-link" data-cat="documents" data-name="pdf splitter extract cut separate pages document">
         <div class="tool-card">
             <span class="badge">PDF</span>
             <h3>PDF Splitter</h3>
             <p>Extract, separate, or delete specific PDF pages.</p>
         </div>
     </a>
-    <a href="/PDFWatermark" class="tool-link" data-name="pdf watermark confidential stamp protect text document">
+    <a href="/PDFWatermark" class="tool-link" data-cat="documents" data-name="pdf watermark confidential stamp protect text document">
         <div class="tool-card">
             <span class="badge">PDF</span>
             <h3>PDF Watermark</h3>
             <p>Add custom text stamps and watermarks to PDF pages.</p>
         </div>
     </a>
-    <a href="/PDFOrganizer" class="tool-link" data-name="pdf organizer reorder rearrange shuffle sort pages document">
+    <a href="/PDFOrganizer" class="tool-link" data-cat="documents" data-name="pdf organizer reorder rearrange shuffle sort pages document">
         <div class="tool-card">
             <span class="badge">PDF</span>
             <h3>PDF Page Organizer</h3>
             <p>Reorder, shuffle, and rearrange PDF pages visually.</p>
         </div>
     </a>
-    <a href="/PDFCompressor" class="tool-link" data-name="pdf compressor compress reduce shrink file size document">
+    <a href="/PDFCompressor" class="tool-link" data-cat="documents" data-name="pdf compressor compress reduce shrink file size document">
         <div class="tool-card">
             <span class="badge">PDF</span>
             <h3>PDF Compressor</h3>
             <p>Reduce PDF file size locally with multiple quality presets.</p>
         </div>
     </a>
-    <a href="/ImageToPDF" class="tool-link" data-name="images to pdf photos convert jpg png passport print document">
+    <a href="/ImageToPDF" class="tool-link" data-cat="documents" data-name="images to pdf photos convert jpg png passport print document">
         <div class="tool-card">
             <span class="badge">PDF</span>
             <h3>Images to PDF</h3>
             <p>Convert photos to PDF with custom passport, print, and page sizes.</p>
         </div>
     </a>
-    <a href="/image-optimizer" class="tool-link" data-name="image optimizer convert shrink resize media">
+    <a href="/image-optimizer" class="tool-link" data-cat="media" data-name="image optimizer convert shrink resize media">
         <div class="tool-card">
             <span class="badge">Image</span>
             <h3>Image Optimizer</h3>
             <p>Convert and shrink high resolution pictures locally.</p>
         </div>
     </a>
-    <a href="/audio-recorder" class="tool-link" data-name="audio recorder microphone sound">
+    <a href="/audio-recorder" class="tool-link" data-cat="media" data-name="audio recorder microphone sound">
         <div class="tool-card">
             <span class="badge">Audio</span>
             <h3>Audio Recorder</h3>
             <p>Record, merge, and download microphone audio in your browser.</p>
         </div>
     </a>
-    <a href="/audio-editor" class="tool-link" data-name="audio editor cut trim sound">
+    <a href="/audio-editor" class="tool-link" data-cat="media" data-name="audio editor cut trim sound">
         <div class="tool-card">
             <span class="badge">Audio</span>
             <h3>Audio Editor</h3>
             <p>Listen to your track and capture real-time timestamps to compile custom cuts.</p>
         </div>
     </a>
-    <a href="/video-recorder" class="tool-link" data-name="video recorder camera media">
+    <a href="/audio-speed-changer" class="tool-link" data-cat="media" data-name="audio speed changer tempo faster slower wav sound">
+        <div class="tool-card">
+            <span class="badge">Audio</span>
+            <h3>Audio Speed Changer</h3>
+            <p>Speed up or slow down an audio file and download it as WAV.</p>
+        </div>
+    </a>
+    <a href="/video-recorder" class="tool-link" data-cat="media" data-name="video recorder camera media">
         <div class="tool-card">
             <span class="badge">Video</span>
             <h3>Video Recorder</h3>
             <p>Record and download camera video with audio, right in your browser.</p>
         </div>
     </a>
-    <a href="/qrcode-generator" class="tool-link" data-name="qr code generator utility tools">
+    <a href="/video-maker" class="tool-link" data-cat="media" data-name="video maker script voice over narration mp4 reels shorts slides media teaching lesson quiz explainer education">
+        <div class="tool-card">
+            <span class="badge">Video</span>
+            <h3>Video Maker</h3>
+            <p>Make short educational videos from a script and a voice-over: lessons, explainers and quizzes, right in your browser.</p>
+        </div>
+    </a>
+    <a href="/qrcode-generator" class="tool-link" data-cat="utilities" data-name="qr code generator utility tools">
         <div class="tool-card">
             <span class="badge">Utility</span>
             <h3>QR Code Generator</h3>
             <p>Generate QR codes instantly from text, URLs, and other data.</p>
         </div>
     </a>
-    <a href="/SVG-Favicon" class="tool-link" data-name="svg favicon generator ico icon logo png image utility tools">
+    <a href="/SVG-Favicon" class="tool-link" data-cat="media" data-name="svg favicon generator ico icon logo png image utility tools">
         <div class="tool-card">
             <span class="badge">Image</span>
             <h3>SVG &amp; Favicon Generator</h3>
             <p>Create SVG, ICO and PNG favicon files from text or an image.</p>
         </div>
     </a>
-    <a href="/StopWatchTimes" class="tool-link" data-name="stopwatch countdown timer lap time clock utility tools">
+    <a href="/StopWatchTimes" class="tool-link" data-cat="utilities" data-name="stopwatch countdown timer lap time clock utility tools">
         <div class="tool-card">
             <span class="badge">Utility</span>
             <h3>Stopwatch &amp; Timer</h3>
             <p>Precise browser stopwatch with laps and countdown alarm.</p>
         </div>
     </a>
-    <a href="/WorldClockWorkingTime" class="tool-link" data-name="world clock time zone planner converter meeting working hours overlap utility tools">
+    <a href="/WorldClockWorkingTime" class="tool-link" data-cat="utilities" data-name="world clock time zone planner converter meeting working hours overlap utility tools">
         <div class="tool-card">
             <span class="badge">Utility</span>
             <h3>World Clock &amp; Time Zone Planner</h3>
@@ -304,6 +400,83 @@
 </div>
 
 <p class="empty-state" id="emptyState">No utilities match your search.</p>
+
+<script>
+(function(){
+    var INTRO = {
+        all:       ['All tools', 'Every utility in one place. Everything runs in your browser; your files are never uploaded.'],
+        documents: ['PDF & Documents', 'Merge, split, organise, compress and watermark PDFs, or turn photos into a PDF.'],
+        media:     ['Image, Audio & Video', 'Record, edit, convert and create images, audio and short videos.'],
+        utilities: ['Productivity & Utilities', 'Everyday helpers: QR codes, timers and time zones.']
+    };
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+    var links = Array.prototype.slice.call(document.querySelectorAll('.tool-link'));
+    var grid = document.getElementById('toolsGrid');
+    var input = document.getElementById('searchInput');
+    var empty = document.getElementById('emptyState');
+    var intro = document.getElementById('tabIntro');
+    var current = 'all';
+
+    function matches(a, q){
+        var text = ((a.getAttribute('data-name') || '') + ' ' + a.textContent).toLowerCase();
+        return q.split(/\s+/).every(function(w){ return !w || text.indexOf(w) > -1; });
+    }
+
+    /* Show the tools for the active tab. A search looks across every tab, so nothing is hidden by the tab chosen. */
+    function render(){
+        var q = input.value.trim().toLowerCase(), shown = 0;
+        links.forEach(function(a){
+            var inTab = current === 'all' || a.getAttribute('data-cat') === current;
+            var ok = q ? matches(a, q) : inTab;
+            a.hidden = !ok;
+            if (ok) shown++;
+        });
+        empty.style.display = shown ? 'none' : 'block';
+        var t = INTRO[current];
+        intro.innerHTML = q
+            ? '<strong>Search results</strong>' + shown + (shown === 1 ? ' tool matches' : ' tools match') + ' “' + q.replace(/[<>&"]/g, '') + '”.'
+            : '<strong>' + t[0].replace(/&/g, '&amp;') + '</strong>' + t[1].replace(/&/g, '&amp;');
+        tabs.forEach(function(b){
+            var on = b.getAttribute('data-tab') === current && !q;
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+            b.tabIndex = (b.getAttribute('data-tab') === current) ? 0 : -1;
+        });
+        grid.setAttribute('aria-labelledby', 'tab-' + current);
+    }
+
+    function select(name, push){
+        current = name;
+        if (push !== false) {
+            try { history.replaceState(null, '', name === 'all' ? location.pathname : '#' + name); } catch (e) { /* history may be blocked in a sandbox; the tab still works */ }
+        }
+        render();
+    }
+
+    tabs.forEach(function(b){
+        var cat = b.getAttribute('data-tab');
+        var n = cat === 'all' ? links.length : links.filter(function(a){ return a.getAttribute('data-cat') === cat; }).length;
+        b.querySelector('.tab-count').textContent = n;
+        b.addEventListener('click', function(){ input.value = ''; select(cat); });
+        b.addEventListener('keydown', function(e){
+            var i = tabs.indexOf(b), j = -1;
+            if (e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+            else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+            else if (e.key === 'Home') j = 0;
+            else if (e.key === 'End') j = tabs.length - 1;
+            if (j < 0) return;
+            e.preventDefault();
+            tabs[j].focus();
+            input.value = '';
+            select(tabs[j].getAttribute('data-tab'));
+        });
+    });
+
+    input.addEventListener('input', render);
+
+    var start = location.hash.replace('#', '');
+    select(INTRO[start] ? start : 'all', false);
+})();
+</script>
 
 </body>
 </html>

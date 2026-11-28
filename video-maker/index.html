@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Video Maker | SPBasic Tools</title>
+<meta name="description" content="Make short, clear educational videos from a script and a voice-over. For teachers, trainers and anyone sharing what they know. Runs in your browser, nothing is uploaded.">
+
+<!-- Favicons & App Icons -->
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon-32x32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="../favicon-16x16.png" type="image/png" sizes="16x16">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="/video-maker/style.css">
+<script src="../header.js"></script>
+</head><body>
+<site-header root="../" active="tools"></site-header>
+<main>
+<section class="intro"></section>
+<div class="stepbar"><div class="steps" id="steps" aria-label="Progress"></div><button id="nexttop" class="primary" style="display:none">Next</button></div>
+<section class="step on welcome" id="s0"><h2>Welcome to Video Maker</h2><p class="tagline">Short, clear videos that share what you know.</p><p>Turn a script and a voice-over into a polished, branded video of a few minutes. It is made for teachers, trainers and anyone who explains one idea at a time: a lesson, a concept, a how-to or a quick quiz. Choose a size, design your opening card, add your narration, and fine-tune the timing of every scene. When you are done, export an MP4 for YouTube, Shorts, LinkedIn, PowerPoint and more.</p><button id="start" class="primary" style="font-size:18px;padding:12px 28px">Create video</button>
+  <div class="how">
+    <h3>How it works</h3>
+    <ol class="cards how-steps">
+      <li><strong>1. Size</strong><span>Pick YouTube, Shorts, Square or your own size.</span></li>
+      <li><strong>2. Layout</strong><span>Start from a ready-made layout (including Quick Quiz), a blank page, or load a saved project.</span></li>
+      <li><strong>3. Design</strong><span>Edit the opening card: text, colors, font, pictures and shapes.</span></li>
+      <li><strong>4. Script and voice</strong><span>Write or paste your script, one paragraph per scene. Then upload or record the voice-over.</span></li>
+      <li><strong>5. Scenes</strong><span>Check each scene’s key points and timing. Add background pictures or videos if you like.</span></li>
+      <li><strong>6. Export</strong><span>Download the finished MP4.</span></li>
+    </ol>
+    <div class="how-tips">
+      <p><strong>Writing a quiz?</strong> Start each paragraph with <em>Question 1:</em> or <em>Answer 1:</em>. Write the options as <em>A, … B, … C, …</em> (up to F). Write the answer as <em>Answer 1: The answer is B, one quarter. Then the explanation.</em></p>
+      <p><strong>Want to stop and carry on later?</strong> Choose “Save project (JSON)” on the Scenes step. It keeps your card, script, scenes and voice-over in one file. Load it again in step 2.</p>
+      <p><strong>Made for short videos.</strong> A few minutes, one idea at a time, works best. It is not a general video editor: there is no footage editing or screen recording.</p>
+      <p><strong>Best in Chrome or Edge.</strong> Everything runs in your browser. Your files and voice are never uploaded.</p>
+    </div>
+  </div></section>
+
+<section class="step" id="s1">
+  <h2>Choose a video size</h2>
+  <div class="cards">
+    <button class="opt" data-size="1280x720"><strong>YouTube video</strong><span>Landscape 16:9, 1280 × 720</span></button>
+    <button class="opt" data-size="1080x1920"><strong>YouTube Shorts</strong><span>Vertical 9:16, 1080 × 1920</span></button>
+    <button class="opt" data-size="1080x1080"><strong>Square</strong><span>1:1, 1080 × 1080</span></button>
+    <div class="opt" style="cursor:default"><strong>Other size</strong><span>Width and height in pixels (320 to 2560)</span>
+      <div class="row"><input id="ow" type="number" value="1280" style="width:90px" aria-label="Width"><input id="oh" type="number" value="720" style="width:90px" aria-label="Height"><button id="oset">Use this size</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="step" id="s2">
+  <h2>Choose a layout</h2><div class="cards" id="lcards">
+    <button class="opt" id="lblank"><strong>Blank layout</strong><span>Start with an empty page and add text, shapes and images where you want them.</span></button>
+    <div class="opt" style="cursor:default"><strong>Load a layout</strong><span>Choose a .json file saved earlier in this app: either a card layout (“Save layout”) or a whole project (“Save project” on the Scenes step), which restores the size, layout, script, voice-over and scenes.</span><input id="lfile" type="file" accept=".json,application/json">
+    </div>
+  </div>
+</section>
+
+<div class="work" id="work">
+<section class="left">
+  <div class="stage"><canvas id="cv" width="1080" height="1920" aria-label="Video preview"></canvas></div>
+  <div class="bar"><button id="play" class="primary">Play</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek"><span class="time" id="time">0:00 / 0:00</span></div>
+</section>
+
+<div>
+<section class="panel step" id="s3"><h2 style="line-height:2">Design your card, once complete <span id="sv1"></span> and/or <span id="sv2"></span></h2>
+  <p class="wide" id="dhint" hidden style="grid-column:1/-1;margin:0;font-size:14px;color:var(--muted)">Edit the text and pictures that appear on your card. You can also click an item on the preview to select it, drag it to move it, and drag the squares on its corners or edges to resize it.</p>
+  <div class="wide row" id="pg" style="align-items:center;gap:14px"><div id="pgc" style="display:contents"></div><div id="tb" style="display:contents"></div></div>
+  <hr class="wide" style="width:100%;border:0;border-top:1px solid var(--line);margin:0">
+  <div class="wide" id="itemp" style="display:flex;flex-direction:column;gap:10px"><div class="row" id="layers"></div><div id="props"></div></div>
+  <div class="wide" id="texts" style="display:flex;flex-direction:column;gap:10px"></div>
+</section>
+
+<section class="panel step" id="s4"><h2><u>Script and voice-over</u></h2>
+  <h2 class="f wide">Enter the heading to show at the top of every scene<input id="hd" type="text" placeholder="For example: LESSON 2 · DECIMALS"></h2>
+  <label class="f wide"><h2>Enter the script. </h2>Separate paragraphs with a blank line; each paragraph becomes one scene in the next step. A short first line without a full stop is used as the heading. 
+    <textarea id="scr" rows="9" placeholder="Type or paste your script here. Choosing a ready-made layout in step 2 fills in a sample you can replace."></textarea>
+</label>
+<h2 class="f wide" style="font-size:15px">Upload voice-over audio file of the script(.webm, .mp3, .wav, .m4a)<input id="aud" type="file" accept="audio/*,video/webm,.webm"></h2>
+<h2 style="font-size:15px">No audio? Record your own voice</h2>
+<div class="wide row" style="align-items:center"><button id="rec">Record voice</button><span id="rect" aria-live="polite" style="font-size:14px;color:var(--muted)"></span></div>
+<p class="wide" style="grid-column:1/-1;margin:0;font-size:13px;color:var(--muted)">Read the script above and pause briefly between sentences, so each scene and key point can be timed to your pauses. Press Stop when you are done and the recording is used as the voice-over. Your voice stays in your browser.</p>
+<div class="wide" id="vbox" hidden style="grid-column:1/-1">
+  <h2 style="font-size:15px">Your voice-over</h2>
+  <div class="row" style="align-items:center"><span id="vinfo" style="font-size:14px"></span><audio id="vplay" controls aria-label="Play your voice-over"></audio><button id="vdel" title="Removes the voice-over (uploaded or recorded). The scenes go back to even timing.">Remove voice-over</button></div>
+</div>
+<label class="f">Seconds on the static card<input id="st" type="number" min="1" max="15" step="0.5" value="4" style="width:50%"></label>
+<div class="row" style="align-self:end"><button id="build">Rebuild scenes from script</button><button id="retime" title="Matches each sentence of the script to the pauses in your voice-over and sets every scene's start and when each key point appears.">Re-time scenes from the audio</button></div>
+</section>
+
+<section class="panel step" id="s5"><h2 style="line-height:2">Scenes: key points and timing, once complete <button id="saveproj" title="Saves everything so far (size, layout, script, voice-over and scenes) in one JSON file. To continue later, choose it under “Load a layout” in step 2." style="padding:4px 10px;font-size:14px">Save project (JSON)</button></h2>
+  <ul class="wide sub" style="grid-column:1/-1;font-size:14px;margin:0;padding-left:20px;line-height:1.6">
+    <li><strong>To add a scene,</strong> add a paragraph in “Script and voice-over” and rebuild. Use ✕ to remove one.</li>
+    <li>You can change a scene’s <strong>Start</strong> and <strong>End</strong>. Changing an End moves the next Start to match. Scene 1 follows the opening card (at least “Seconds on the static card”).</li>
+    <li>Rebuilding or loading new audio resets the times and removes scene images.</li>
+  </ul>
+  <hr class="wide" style="width:100%;border:0;border-top:1px solid var(--line);margin:0">
+  <div class="wide row" style="align-items:center;gap:24px"><label style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input id="stl" type="checkbox" checked>Show the gold underline below each scene title</label><div id="scf" style="display:contents"></div></div>
+  <div class="wide row" id="sc" style="flex-direction:column"></div>
+</section>
+
+<section class="panel step" id="s6"><h2>Preview and export</h2><p class="wide" style="grid-column:1/-1;margin:0;color:var(--muted);font-size:14px">Press Play on the preview to check the whole video, then export.</p>
+<div class="wide row"><button id="export" class="primary">Export MP4</button><button id="png">Save card as image</button></div>
+  </section></div></div>
+<div class="navb" id="nav"><button id="back">Back</button><span id="stepn" style="color:var(--muted);font-size:14px"></span><button id="next" class="primary">Next</button></div>
+<div class="prog" id="prog"><i id="pb"></i></div><div class="status" id="status" role="status"></div><div id="out"></div>
+</main>
+<script src="/video-maker/LIB/mp4-muxer.js"></script>
+<script type="module" src="/video-maker/src/main.js"></script></body></html>

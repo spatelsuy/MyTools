@@ -1,0 +1,203 @@
+{
+ "bg": "#ffffff",
+ "size": [
+  1920,
+  1080
+ ],
+ "theme": {
+  "navy": "#0f4c5c",
+  "gold": "#fb8b24",
+  "grey": "#4f5d63",
+  "yel": "#ffe8c2",
+  "font": "Arial,Helvetica,sans-serif",
+  "brand": "CONCEPT SERIES"
+ },
+ "scene": {
+  "bars": true,
+  "brand": true,
+  "network": true
+ },
+ "els": [
+  {
+   "t": "rect",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 14,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "rect",
+   "x": 0,
+   "y": 1070,
+   "w": 1920,
+   "h": 10,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "text",
+   "text": "CONCEPT SERIES",
+   "x": 100,
+   "y": 177,
+   "w": 820,
+   "h": 54,
+   "size": 36,
+   "color": "grey",
+   "weight": "bold",
+   "align": "left",
+   "fit": true,
+   "name": "Series name"
+  },
+  {
+   "t": "rect",
+   "x": 100,
+   "y": 250,
+   "w": 292,
+   "h": 4,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "text",
+   "text": "KEY CONCEPT",
+   "x": 100,
+   "y": 273,
+   "w": 820,
+   "h": 80,
+   "size": 52,
+   "color": "gold",
+   "weight": "bold",
+   "align": "left",
+   "fit": true,
+   "name": "Label"
+  },
+  {
+   "t": "text",
+   "text": "Concept Name",
+   "x": 100,
+   "y": 363,
+   "w": 820,
+   "h": 380,
+   "size": 104,
+   "color": "navy",
+   "weight": "bold",
+   "align": "left",
+   "fit": true,
+   "name": "Concept name"
+  },
+  {
+   "t": "text",
+   "text": "Explained in plain words",
+   "x": 100,
+   "y": 753,
+   "w": 820,
+   "h": 90,
+   "size": 40,
+   "color": "grey",
+   "weight": "normal",
+   "align": "left",
+   "fit": true,
+   "name": "Tagline"
+  },
+  {
+   "t": "rect",
+   "x": 980,
+   "y": 90,
+   "w": 840,
+   "h": 467,
+   "fill": "navy",
+   "r": 48,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "text",
+   "text": "DEFINITION",
+   "x": 1016,
+   "y": 104,
+   "w": 768,
+   "h": 64,
+   "size": 38,
+   "color": "yel",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Definition heading"
+  },
+  {
+   "t": "text",
+   "text": "A clear, plain-language definition of the concept in one or two sentences.",
+   "x": 1016,
+   "y": 168,
+   "w": 768,
+   "h": 375,
+   "size": 50,
+   "color": "#ffffff",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Definition"
+  },
+  {
+   "t": "rect",
+   "x": 980,
+   "y": 581,
+   "w": 840,
+   "h": 359,
+   "fill": "",
+   "r": 48,
+   "stroke": "#e3e6ec",
+   "sw": 3
+  },
+  {
+   "t": "text",
+   "text": "EXAMPLE",
+   "x": 1016,
+   "y": 595,
+   "w": 768,
+   "h": 64,
+   "size": 38,
+   "color": "gold",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Example heading"
+  },
+  {
+   "t": "text",
+   "text": "A real-world example that makes the idea concrete.",
+   "x": 1016,
+   "y": 659,
+   "w": 768,
+   "h": 267,
+   "size": 46,
+   "color": "navy",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Example"
+  },
+  {
+   "t": "text",
+   "text": "Concept explained in one minute",
+   "x": 60,
+   "y": 980,
+   "w": 1800,
+   "h": 46,
+   "size": 30,
+   "color": "grey",
+   "weight": "normal",
+   "align": "center",
+   "fit": true,
+   "name": "Footer"
+  }
+ ]
+}

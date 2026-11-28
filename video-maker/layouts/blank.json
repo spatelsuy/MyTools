@@ -1,0 +1,17 @@
+{
+ "bg": "#ffffff",
+ "theme": {
+  "navy": "#0b1740",
+  "gold": "#d4971a",
+  "grey": "#5b6478",
+  "yel": "#f5c24a",
+  "font": "Arial,Helvetica,sans-serif",
+  "brand": ""
+ },
+ "scene": {
+  "bars": false,
+  "brand": false,
+  "network": false
+ },
+ "els": []
+}

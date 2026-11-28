@@ -1,0 +1,195 @@
+{
+ "bg": "#ffffff",
+ "size": [
+  1280,
+  720
+ ],
+ "theme": {
+  "navy": "#0b1740",
+  "gold": "#d4971a",
+  "grey": "#5b6478",
+  "yel": "#f5c24a",
+  "font": "Arial,Helvetica,sans-serif",
+  "brand": "THE AI KNOWLEDGE ATLAS"
+ },
+ "scene": {
+  "bars": true,
+  "brand": true,
+  "network": true
+ },
+ "els": [
+  {
+   "t": "rect",
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 8,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "rect",
+   "x": 0,
+   "y": 712,
+   "w": 1280,
+   "h": 8,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "text",
+   "text": "THE AI KNOWLEDGE ATLAS",
+   "x": 40,
+   "y": 22,
+   "w": 1200,
+   "h": 34,
+   "size": 24,
+   "color": "grey",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Series name"
+  },
+  {
+   "t": "rect",
+   "x": 540,
+   "y": 60,
+   "w": 200,
+   "h": 3,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "rect",
+   "x": 40,
+   "y": 92,
+   "w": 520,
+   "h": 548,
+   "fill": "",
+   "r": 30,
+   "stroke": "#e3e6ec",
+   "sw": 3
+  },
+  {
+   "t": "image",
+   "src": "images/illustration.png",
+   "x": 60,
+   "y": 112,
+   "w": 480,
+   "h": 508,
+   "name": "Illustration"
+  },
+  {
+   "t": "text",
+   "text": "TERM #1",
+   "x": 600,
+   "y": 96,
+   "w": 640,
+   "h": 48,
+   "size": 34,
+   "color": "gold",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Term number"
+  },
+  {
+   "t": "text",
+   "text": "Machine Learning",
+   "x": 600,
+   "y": 148,
+   "w": 640,
+   "h": 100,
+   "size": 60,
+   "color": "navy",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Term name"
+  },
+  {
+   "t": "rect",
+   "x": 820,
+   "y": 256,
+   "w": 200,
+   "h": 4,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "text",
+   "text": "Teaching computers through examples",
+   "x": 600,
+   "y": 272,
+   "w": 640,
+   "h": 50,
+   "size": 26,
+   "color": "grey",
+   "weight": "normal",
+   "align": "center",
+   "fit": true,
+   "name": "Description"
+  },
+  {
+   "t": "rect",
+   "x": 600,
+   "y": 346,
+   "w": 640,
+   "h": 294,
+   "fill": "navy",
+   "r": 36,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "text",
+   "text": "KEY TAKEAWAY",
+   "x": 620,
+   "y": 366,
+   "w": 600,
+   "h": 34,
+   "size": 24,
+   "color": "yel",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Takeaway heading"
+  },
+  {
+   "t": "text",
+   "text": "ML enables computers to learn from data and improve without explicit programming.",
+   "x": 630,
+   "y": 408,
+   "w": 580,
+   "h": 214,
+   "size": 40,
+   "color": "#ffffff",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Key takeaway"
+  },
+  {
+   "t": "text",
+   "text": "From the book “The AI Knowledge Atlas” by Suyash Patel",
+   "x": 40,
+   "y": 664,
+   "w": 1200,
+   "h": 36,
+   "size": 22,
+   "color": "grey",
+   "weight": "normal",
+   "align": "center",
+   "fit": true,
+   "name": "Footer"
+  }
+ ]
+}

@@ -1,0 +1,175 @@
+{
+ "bg": "#ffffff",
+ "size": [
+  1080,
+  1920
+ ],
+ "theme": {
+  "navy": "#12355b",
+  "gold": "#1f9d8a",
+  "grey": "#556070",
+  "yel": "#ffd166",
+  "font": "Arial,Helvetica,sans-serif",
+  "brand": "COURSE NAME"
+ },
+ "scene": {
+  "bars": true,
+  "brand": true,
+  "network": true
+ },
+ "els": [
+  {
+   "t": "rect",
+   "x": 0,
+   "y": 0,
+   "w": 1080,
+   "h": 14,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "rect",
+   "x": 0,
+   "y": 1910,
+   "w": 1080,
+   "h": 10,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "text",
+   "text": "COURSE NAME",
+   "x": 60,
+   "y": 60,
+   "w": 960,
+   "h": 54,
+   "size": 36,
+   "color": "grey",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Series name"
+  },
+  {
+   "t": "rect",
+   "x": 297,
+   "y": 133,
+   "w": 486,
+   "h": 4,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "text",
+   "text": "LESSON 1",
+   "x": 60,
+   "y": 156,
+   "w": 960,
+   "h": 84,
+   "size": 56,
+   "color": "gold",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Lesson number"
+  },
+  {
+   "t": "text",
+   "text": "Lesson Title Goes Here",
+   "x": 60,
+   "y": 250,
+   "w": 960,
+   "h": 394,
+   "size": 100,
+   "color": "navy",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Lesson title"
+  },
+  {
+   "t": "rect",
+   "x": 437,
+   "y": 663,
+   "w": 206,
+   "h": 5,
+   "fill": "gold",
+   "r": 0,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "text",
+   "text": "One line that says what this lesson covers",
+   "x": 60,
+   "y": 686,
+   "w": 960,
+   "h": 110,
+   "size": 40,
+   "color": "grey",
+   "weight": "normal",
+   "align": "center",
+   "fit": true,
+   "name": "Subtitle"
+  },
+  {
+   "t": "rect",
+   "x": 60,
+   "y": 846,
+   "w": 960,
+   "h": 944,
+   "fill": "navy",
+   "r": 48,
+   "stroke": "",
+   "sw": 0
+  },
+  {
+   "t": "text",
+   "text": "YOU WILL LEARN",
+   "x": 96,
+   "y": 860,
+   "w": 888,
+   "h": 64,
+   "size": 38,
+   "color": "yel",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Panel heading"
+  },
+  {
+   "t": "text",
+   "text": "The key ideas, one worked example and a quick check at the end.",
+   "x": 96,
+   "y": 924,
+   "w": 888,
+   "h": 852,
+   "size": 54,
+   "color": "#ffffff",
+   "weight": "bold",
+   "align": "center",
+   "fit": true,
+   "name": "Panel text"
+  },
+  {
+   "t": "text",
+   "text": "Presented by Your Name",
+   "x": 60,
+   "y": 1820,
+   "w": 960,
+   "h": 46,
+   "size": 30,
+   "color": "grey",
+   "weight": "normal",
+   "align": "center",
+   "fit": true,
+   "name": "Footer"
+  }
+ ]
+}
