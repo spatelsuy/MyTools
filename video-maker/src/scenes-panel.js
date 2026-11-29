@@ -513,7 +513,7 @@ export function renderScenes() {
       var orr = document.createElement('input');
       orr.type = 'range';
       orr.min = 10;
-      orr.max = 70;
+      orr.max = 100;
       orr.value = s.op || 30;
       orr.style.cssText = 'flex:1 1 140px;width:auto';
       orr.setAttribute('aria-label', 'Background opacity for scene ' + (i + 1) + ' in percent');
