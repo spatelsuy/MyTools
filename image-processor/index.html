@@ -3,210 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Image Optimizer</title>
+  <meta http-equiv="Content-Security-Policy" 
+    content="default-src 'self'; 
+    script-src 'self' 'unsafe-inline'; 
+    style-src 'self' 'unsafe-inline'; 
+    img-src 'self' blob: data:; 
+    connect-src 'none'; 
+    base-uri 'none'; 
+    form-action 'none'">
+
+  <title>Image Processor – Resize, Crop, Convert &amp; ID Photo Maker</title>
+  <meta name="description" content="Free browser-based image processor. Resize, crop, compress, convert JPEG/PNG/WebP, and make passport or visa photos. No uploads, files stay on your device.">
+  <link rel="canonical" href="https://tools.spbasic.com/image-processor/">
+  <meta property="og:title" content="Image Processor – Resize, Crop, Convert &amp; ID Photo Maker">
+  <meta property="og:description" content="Resize, crop, compress and convert images, or create passport and visa photos. Runs entirely in your browser, with no uploads.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tools.spbasic.com/image-processor/">
   <link rel="stylesheet" href="../common.css">
   <script src="../header.js"></script>
-  <style>
-    :root {
-      --primary: var(--accent);
-      --primary-hover: #185a45;
-      --card: var(--surface);
-      --text: var(--ink);
-      --text-muted: var(--muted);
-      --border: var(--line);
-      --field-bg: #fbfbfa;
-    }
-    body { min-height: 100vh; }
-
-    /* ---------- Page ---------- */
-    .page { max-width: 1120px; margin: 0 auto; padding: 28px 24px 56px; }
-    .page-head { margin-bottom: 20px; }
-    .title-row { display: flex; align-items: center; gap: 8px; }
-    h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
-    .subtitle { color: var(--text-muted); font-size: 14px; margin: 4px 0 0 0; }
-
-    .security-toggle-btn {
-      background: none; border: none; padding: 4px; cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      border-radius: 50%; transition: background-color .15s;
-    }
-    .security-toggle-btn:hover { background-color: var(--accent-soft); }
-    .privacy-panel {
-      display: none;
-      background: var(--accent-soft);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px 16px;
-      margin: 0 0 20px 0;
-      font-size: 13px;
-      line-height: 1.5;
-      color: #1d3b30;
-    }
-    .privacy-panel p { margin: 0; }
-
-    /* ---------- Layout ---------- */
-    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
-    .layout.empty { grid-template-columns: minmax(0, 720px); justify-content: center; }
-    .layout.empty .settings { display: none; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
-    .workspace { padding: 16px; }
-    .settings { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px; }
-    .panel { padding: 18px; }
-    .panel-title {
-      margin: 0 0 14px 0; font-size: 12px; font-weight: 700;
-      text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted);
-    }
-    @media (max-width: 900px) {
-      .layout { grid-template-columns: minmax(0, 1fr); }
-      .settings { position: static; }
-      .page { padding: 20px 14px 40px; }
-    }
-
-    /* ---------- Drop zone ---------- */
-    .drop-zone {
-      border: 2px dashed #cfd3cf;
-      padding: 56px 16px;
-      border-radius: 12px;
-      background-color: var(--field-bg);
-      cursor: pointer;
-      text-align: center;
-      transition: background-color .15s, border-color .15s;
-    }
-    .drop-zone:hover { border-color: var(--accent); }
-    .drop-zone.drag-over { background-color: var(--accent-soft); border-color: var(--accent); }
-    .drop-zone .dz-icon { color: var(--accent); margin-bottom: 8px; }
-    .drop-zone p { margin: 0 0 4px 0; font-weight: 600; font-size: 16px; }
-    .drop-zone span.dz-sub { color: var(--text-muted); font-size: 13px; }
-    .drop-zone .dz-text { min-width: 0; }
-    .layout:not(.empty) .drop-zone {
-      display: flex; align-items: center; gap: 12px;
-      padding: 10px 14px; margin-bottom: 14px; text-align: left;
-    }
-    .layout:not(.empty) .drop-zone .dz-icon { margin: 0; flex-shrink: 0; }
-    .layout:not(.empty) .drop-zone p {
-      font-size: 14px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-
-    /* ---------- Stage (preview / crop editor) ---------- */
-    #stageArea { display: none; }
-    .layout:not(.empty) #stageArea { display: block; }
-    .stage-caption {
-      display: flex; justify-content: space-between; align-items: center;
-      font-size: 12px; color: var(--text-muted); margin-bottom: 8px; gap: 12px;
-    }
-    .stage-caption b { color: var(--text); font-weight: 600; }
-    .preview-box {
-      background-color: #f1f2f0;
-      background-image:
-        linear-gradient(45deg, #e8eae7 25%, transparent 25%, transparent 75%, #e8eae7 75%),
-        linear-gradient(45deg, #e8eae7 25%, transparent 25%, transparent 75%, #e8eae7 75%);
-      background-size: 16px 16px;
-      background-position: 0 0, 8px 8px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
-      min-height: 280px;
-      display: flex; align-items: center; justify-content: center;
-    }
-    #previewContainer { text-align: center; line-height: 0; }
-    img { max-width: 100%; max-height: 520px; border-radius: 4px; }
-    #previewContainer img { box-shadow: 0 1px 6px rgba(0,0,0,.15); }
-    #cropWrap { display: none; }
-    #cropImg.bw { filter: grayscale(1); }
-    .bw-check { margin-top: 14px; }
-
-    /* ---------- What you can do ---------- */
-    .features { display: none; margin-top: 24px; }
-    .layout.empty .features { display: block; }
-    .features h2 { margin: 0 0 12px 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
-    .feature-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .feature { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--field-bg); }
-    .feature b { display: block; font-size: 14px; margin-bottom: 2px; }
-    .feature span { font-size: 12.5px; color: var(--text-muted); line-height: 1.4; }
-    @media (max-width: 600px) { .feature-grid { grid-template-columns: minmax(0, 1fr); } }
-
-
-    /* ---------- Form controls ---------- */
-    .control-group { margin-bottom: 16px; text-align: left; }
-    .control-group:last-child { margin-bottom: 0; }
-    label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--text); }
-    .label-row { display: flex; justify-content: space-between; align-items: baseline; }
-    .label-row span { font-weight: 600; color: var(--accent); font-size: 13px; }
-    select, input[type="number"] {
-      display: block; width: 100%;
-      padding: 9px 12px; font-size: 14px; font-family: inherit; color: var(--text);
-      border-radius: 8px; border: 1px solid #d5d8d5; background-color: #fff;
-    }
-    select:focus, input[type="number"]:focus {
-      outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
-    }
-    input[type="range"] { display: block; width: 100%; margin: 8px 0 0 0; accent-color: var(--accent); }
-    .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .row > div { min-width: 0; }
-    .row label { font-weight: 500; color: var(--text-muted); font-size: 12px; }
-    .check { display: flex; align-items: center; gap: 8px; font-weight: 500; margin: 12px 0 0 0; cursor: pointer; font-size: 13px; }
-    .check input { accent-color: var(--accent); margin: 0; }
-    .hint { color: var(--text-muted); font-size: 12px; margin-top: 8px; line-height: 1.4; }
-
-    /* Segmented control */
-    .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; background: #eceeec; padding: 3px; border-radius: 9px; }
-    .seg button {
-      border: 0; background: transparent; padding: 8px 6px; font: inherit; font-size: 13px; font-weight: 600;
-      color: var(--text-muted); border-radius: 7px; cursor: pointer; transition: background-color .15s, color .15s;
-    }
-    .seg button:hover { color: var(--text); }
-    .seg button.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
-    .sub-panel { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
-
-    /* ---------- Result summary ---------- */
-    .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
-    .stat-label { color: var(--text-muted); font-size: 12px; }
-    .dash-val { font-weight: 700; font-size: 15px; margin-top: 2px; }
-    .dash-val.good { color: var(--accent); }
-    .download-btn {
-      display: none; width: 100%;
-      background-color: var(--accent); color: #fff; border: none;
-      padding: 12px 20px; font-size: 15px; font-family: inherit; font-weight: 600;
-      border-radius: 8px; cursor: pointer; margin-top: 16px; transition: background-color .15s;
-    }
-    .download-btn:hover { background-color: var(--primary-hover); }
-
-    /* ---------- Crop editor ---------- */
-    .crop-stage {
-      position: relative; display: inline-block; overflow: hidden; line-height: 0;
-      touch-action: none; user-select: none; -webkit-user-select: none; background: #0f172a;
-    }
-    .crop-stage img {
-      display: block; max-width: 100%; max-height: 520px; border: none; border-radius: 0;
-      -webkit-user-drag: none; pointer-events: none;
-    }
-    .crop-box {
-      position: absolute; box-sizing: border-box; cursor: move;
-      outline: 1px solid rgba(255, 255, 255, 0.95);
-      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.6);
-      background-image:
-        linear-gradient(to right, transparent 33.2%, rgba(255,255,255,.35) 33.3%, rgba(255,255,255,.35) 33.5%, transparent 33.6%, transparent 66.5%, rgba(255,255,255,.35) 66.6%, rgba(255,255,255,.35) 66.8%, transparent 66.9%),
-        linear-gradient(to bottom, transparent 33.2%, rgba(255,255,255,.35) 33.3%, rgba(255,255,255,.35) 33.5%, transparent 33.6%, transparent 66.5%, rgba(255,255,255,.35) 66.6%, rgba(255,255,255,.35) 66.8%, transparent 66.9%);
-    }
-    .crop-box .h { position: absolute; width: 28px; height: 28px; }
-    .crop-box .h::after { content: ""; position: absolute; border: 0 solid #fff; }
-    .crop-box .h-nw { left: -3px; top: -3px; cursor: nwse-resize; }
-    .crop-box .h-ne { right: -3px; top: -3px; cursor: nesw-resize; }
-    .crop-box .h-sw { left: -3px; bottom: -3px; cursor: nesw-resize; }
-    .crop-box .h-se { right: -3px; bottom: -3px; cursor: nwse-resize; }
-    .crop-box .h-nw::after { left: 3px; top: 3px; width: 18px; height: 18px; border-top-width: 3px; border-left-width: 3px; }
-    .crop-box .h-ne::after { right: 3px; top: 3px; width: 18px; height: 18px; border-top-width: 3px; border-right-width: 3px; }
-    .crop-box .h-sw::after { left: 3px; bottom: 3px; width: 18px; height: 18px; border-bottom-width: 3px; border-left-width: 3px; }
-    .crop-box .h-se::after { right: 3px; bottom: 3px; width: 18px; height: 18px; border-bottom-width: 3px; border-right-width: 3px; }
-    .crop-box .h-n, .crop-box .h-s { left: calc(50% - 16px); width: 32px; height: 16px; cursor: ns-resize; }
-    .crop-box .h-w, .crop-box .h-e { top: calc(50% - 16px); width: 16px; height: 32px; cursor: ew-resize; }
-    .crop-box .h-n { top: -8px; } .crop-box .h-s { bottom: -8px; }
-    .crop-box .h-w { left: -8px; } .crop-box .h-e { right: -8px; }
-    .crop-box .h-n::after, .crop-box .h-s::after { left: 4px; top: 6px; width: 24px; height: 4px; background: #fff; }
-    .crop-box .h-w::after, .crop-box .h-e::after { top: 4px; left: 6px; width: 4px; height: 24px; background: #fff; }
-    .crop-box.locked .h-n, .crop-box.locked .h-s, .crop-box.locked .h-w, .crop-box.locked .h-e { display: none; }
-  </style>
+  <script src="/image-processor/exif.js"></script>
+  <link rel="stylesheet" href="/image-processor/style.css">
 </head>
 <body>
 
@@ -215,7 +31,7 @@
   <main class="page">
     <div class="page-head">
       <div class="title-row">
-        <h1>Image Optimizer</h1>
+        <h1>Image Processor</h1>
         <button id="securityToggle" class="security-toggle-btn" title="View Privacy Info" aria-label="View Privacy Info">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1f6f54" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
@@ -224,11 +40,11 @@
           </svg>
         </button>
       </div>
-      <p class="subtitle">Resize, crop, convert and compress images. Passport, visa and social media sizes included.</p>
+      <p class="subtitle">Resize, crop, compress and convert images, or create passport, visa and ID photos in exact sizes. Everything runs in your browser, so your files are never uploaded.</p>
     </div>
 
     <div id="privacyPanel" class="privacy-panel">
-      <p><b>Your images stay yours.</b> This tool runs completely inside your browser without using a backend server. Your files never leave your computer, making it safe, private, and 100% secure.</p>
+      <p><b>Your images stay yours.</b> This tool runs entirely inside your browser, with no backend server. Your files are never uploaded and never leave your device. You can verify this in your browser's Network tab.</p>
     </div>
 
     <div id="layout" class="layout empty">
@@ -257,6 +73,7 @@
             <div class="feature"><b>Social media sizes</b><span>Instagram, Story, YouTube, Facebook, X, LinkedIn and profile pictures.</span></div>
             <div class="feature"><b>Black &amp; white</b><span>Turn any photo into greyscale before saving.</span></div>
             <div class="feature"><b>Convert and compress</b><span>Switch between JPEG, PNG, WebP, BMP and GIF, and shrink the file size.</span></div>
+            <div class="feature"><b>GPS / EXIF check</b><span>See if a photo reveals where it was taken, then remove the location in one click.</span></div>
           </div>
         </div>
 
@@ -398,6 +215,17 @@
           </div>
         </div>
 
+        <div id="exifPanel" class="card panel">
+          <h3 class="panel-title">GPS / EXIF Check</h3>
+          <div><span id="exifBadge" class="privacy-badge neutral">Checking...</span></div>
+          <p id="exifMsg" class="exif-msg"></p>
+          <dl id="exifList" class="exif-list"></dl>
+          <div class="exif-actions">
+            <button id="exifStripBtn" type="button" class="exif-btn primary" hidden>Remove GPS &amp; save original</button>
+          </div>
+          <p class="hint">Remove GPS keeps your original picture, quality and size unchanged and erases only the location. Images saved with the Save button in the Result panel are re-created from the pixels, so they never contain location data.</p>
+        </div>
+
         <div class="card panel">
           <h3 class="panel-title">Result</h3>
           <div class="stats">
@@ -529,6 +357,7 @@
       dzTitle.textContent = currentFile.name;
       dzSub.textContent = 'Click or drop to replace';
       layout.classList.remove('empty');
+      runExifCheck(currentFile);
       initSizeControls();
       processImage();
     }
@@ -672,7 +501,7 @@ async function processImage() {
       if (!processedBlob) return;
       const lastDot = currentFile.name.lastIndexOf('.');
       const baseName = lastDot !== -1 ? currentFile.name.substring(0, lastDot) : 'image';
-      const suffix = { none: '-optimized', resize: '-resized', crop: '-cropped' }[modeSelect.value];
+      const suffix = { none: '-processed', resize: '-resized', crop: '-cropped' }[modeSelect.value];
       const suggestedName = baseName + suffix + '.' + targetExtension;
 
       if (window.showSaveFilePicker) {
@@ -989,6 +818,103 @@ async function processImage() {
 	  });
 	}
 	
+
+    // ---------- GPS / EXIF checker (uses exif.js, native code only) ----------
+    const exifBadge = document.getElementById('exifBadge');
+    const exifMsg = document.getElementById('exifMsg');
+    const exifList = document.getElementById('exifList');
+    const exifStripBtn = document.getElementById('exifStripBtn');
+    let exifToken = 0;
+    let exifBuffer = null;
+
+    function setExif(kind, badge, msg) {
+      exifBadge.className = 'privacy-badge ' + kind;
+      exifBadge.textContent = badge;
+      exifMsg.textContent = msg;
+    }
+
+    function addExifRow(label, value) {
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.textContent = value;
+      exifList.appendChild(dt);
+      exifList.appendChild(dd);
+    }
+
+    async function runExifCheck(file) {
+      const token = ++exifToken;
+      exifBuffer = null;
+      exifList.textContent = '';
+      exifStripBtn.hidden = true;
+      setExif('neutral', 'Checking...', '');
+
+      let buf;
+      try {
+        buf = await file.arrayBuffer();
+      } catch (err) {
+        if (token === exifToken) setExif('neutral', 'Not checked', 'This file could not be read.');
+        return;
+      }
+      if (token !== exifToken) return;
+
+      const r = ExifTool.inspect(buf);
+      const i = r.info;
+      const cameraRows = () => {
+        const cam = [i.make, i.model].filter(Boolean).join(' ');
+        if (cam) addExifRow('Camera', cam);
+        if (i.dateTaken || i.dateTime) addExifRow('Taken', i.dateTaken || i.dateTime);
+        if (i.lens) addExifRow('Lens', i.lens);
+        if (i.serial) addExifRow('Serial no.', i.serial);
+        if (i.owner) addExifRow('Owner', i.owner);
+        if (i.software) addExifRow('Software', i.software);
+      };
+
+      if (r.format === 'other') {
+        setExif('neutral', 'Not checked', 'Only JPEG, PNG and WebP files are checked for location data.');
+        return;
+      }
+
+      if (r.gps.found) {
+        setExif('warn', 'Location found', 'This photo records where it was taken. Anyone you send this original file to can see it.');
+        addExifRow('Latitude', fmtCoord(r.gps.lat, 'N', 'S'));
+        addExifRow('Longitude', fmtCoord(r.gps.lon, 'E', 'W'));
+        if (r.gps.alt != null) addExifRow('Altitude', Math.round(r.gps.alt) + ' m');
+        addExifRow('Stored in', r.gps.source);
+        cameraRows();
+      } else if (r.hasExif || r.hasXmp) {
+        const extra = exifList.children.length;
+        cameraRows();
+        setExif('ok', 'No location',
+          (r.gps.hasFields ? 'GPS fields exist but hold no coordinates.' : 'This photo has no GPS location.') +
+          (exifList.children.length > extra ? ' It does carry camera details, listed below.' : ''));
+      } else {
+        setExif('ok', 'No metadata', 'This file has no EXIF or GPS data.');
+      }
+
+      if (r.gps.hasFields) {
+        exifBuffer = buf;
+        exifStripBtn.hidden = false;
+      }
+    }
+
+    function fmtCoord(v, pos, neg) {
+      return Math.abs(v).toFixed(6) + '\u00B0 ' + (v >= 0 ? pos : neg);
+    }
+
+    exifStripBtn.addEventListener('click', () => {
+      if (!exifBuffer || !currentFile) return;
+      const out = ExifTool.stripGps(exifBuffer);
+      const dot = currentFile.name.lastIndexOf('.');
+      const base = dot !== -1 ? currentFile.name.substring(0, dot) : 'image';
+      const ext = dot !== -1 ? currentFile.name.substring(dot) : '';
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([out.data], { type: currentFile.type || 'application/octet-stream' }));
+      link.download = base + '-no-gps' + ext;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    });
+
   </script>
 </body>
 </html>
