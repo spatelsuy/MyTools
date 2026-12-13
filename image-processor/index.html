@@ -72,7 +72,8 @@
             <div class="feature"><b>Passport, visa and ID sizes</b><span>India, USA, UK/EU, China, Canada, Saudi/UAE, PAN and more, saved at the exact size.</span></div>
             <div class="feature"><b>Social media sizes</b><span>Instagram, Story, YouTube, Facebook, X, LinkedIn and profile pictures.</span></div>
             <div class="feature"><b>Black &amp; white</b><span>Turn any photo into greyscale before saving.</span></div>
-            <div class="feature"><b>Convert and compress</b><span>Switch between JPEG, PNG, WebP, BMP and GIF, and shrink the file size.</span></div>
+            <div class="feature"><b>Transparency</b><span>Make a plain background see-through, or fade the whole picture, and save as PNG or WebP.</span></div>
+            <div class="feature"><b>Convert and compress</b><span>Switch between JPEG, PNG, WebP and BMP, fill transparent backgrounds, and shrink the file size.</span></div>
             <div class="feature"><b>GPS / EXIF check</b><span>See if a photo reveals where it was taken, then remove the location in one click.</span></div>
           </div>
         </div>
@@ -81,6 +82,18 @@
           <div class="stage-caption"><b id="stageTitle">Preview</b><span id="stageHint"></span></div>
           <div class="preview-box">
             <div id="previewContainer"></div>
+            <div id="pickWrap">
+              <div class="pick-bar">
+                <button type="button" class="rot-btn" data-key-act="undo" disabled>Undo</button>
+                <button type="button" class="rot-btn" data-key-act="redo" disabled>Redo</button>
+                <button type="button" class="rot-btn" data-key-act="clear" disabled>Clear all</button>
+                <span class="pick-spacer"></span>
+                <button type="button" class="rot-btn" data-key-act="restore" title="Restore original" disabled><span class="lbl-long">Restore original</span><span class="lbl-short">Restore</span></button>
+                <button type="button" class="rot-btn primary" data-key-act="done">Done</button>
+              </div>
+              <div id="pickMsg" class="hint"></div>
+              <canvas id="pickCanvas"></canvas>
+            </div>
             <div id="cropWrap">
               <div id="cropStage" class="crop-stage">
                 <img id="cropImg" alt="Crop preview" draggable="false">
@@ -134,8 +147,9 @@
           </div>
 
           <div id="cropPanel" class="sub-panel" style="display: none;">
-            <div class="control-group">
-              <label for="cropRatio">Crop shape / preset</label>
+            <div class="row crop-row">
+              <div>
+              <label for="cropRatio">Crop shape</label>
               <select id="cropRatio">
                 <option value="free">Free</option>
                 <option value="original">Same as image</option>
@@ -174,27 +188,78 @@
                   <option value="p:profile">Profile Picture – 400×400</option>
                 </optgroup>
               </select>
-              <div id="presetOpts" style="display: none;">
-                <label class="check"><input type="checkbox" id="presetExact" checked> <span id="presetExactLabel">Save at exact preset size</span></label>
-                <div id="presetWarn" class="hint" style="color:#b45309;"></div>
               </div>
-            </div>
-            <div class="row two">
               <div>
-                <label for="cropW">Crop width (px)</label>
+                <label for="cropW">Width (px)</label>
                 <input type="number" id="cropW" min="1" step="1">
               </div>
               <div>
-                <label for="cropH">Crop height (px)</label>
+                <label for="cropH">Height (px)</label>
                 <input type="number" id="cropH" min="1" step="1">
               </div>
             </div>
+            <div id="presetOpts" style="display: none;">
+              <label class="check"><input type="checkbox" id="presetExact" checked> <span id="presetExactLabel">Save at exact preset size</span></label>
+              <div id="presetWarn" class="hint" style="color:#b45309;"></div>
+            </div>
           </div>
-          <label class="check bw-check"><input type="checkbox" id="bwCheck"> Black &amp; white</label>
         </div>
 
-        <div class="card panel">
-          <h3 class="panel-title">Format &amp; Quality</h3>
+        <details class="card panel fold" id="rotPanel">
+          <summary><h3 class="panel-title">Rotate</h3><span class="fold-sum" id="rotSum">Off</span></summary>
+          <div class="rot-body">
+            <div class="rot-angle-row">
+              <label for="rotNum">Angle</label>
+              <div class="rot-num">
+                <input type="number" id="rotNum" min="-180" max="180" step="0.1" value="0"><span>&deg;</span>
+                <button type="button" id="rotReset" class="rot-btn">Reset</button>
+              </div>
+            </div>
+            <input type="range" id="rotSlider" min="-180" max="180" step="1" value="0">
+            <div class="rot-scale"><span>&larr; Left 180&deg;</span><span>0&deg;</span><span>Right 180&deg; &rarr;</span></div>
+            <label class="check"><input type="checkbox" id="rotFill" checked> Zoom in to fill the frame</label>
+            <div class="hint">Drag the slider or type any angle. Right turns clockwise, Left turns anticlockwise. Untick the box to keep the whole photo; the empty corners follow the Transparent areas setting in Transparency.</div>
+            <div id="rotMsg" class="hint rot-msg"></div>
+          </div>
+        </details>
+
+        <details class="card panel fold" id="transPanel">
+          <summary><h3 class="panel-title">Transparency</h3><span class="fold-sum" id="transSum">Off</span></summary>
+          <div class="control-group">
+            <div class="label-row">
+              <label for="opacitySlider">Opacity</label>
+              <span id="opacityValue">100%</span>
+            </div>
+            <input type="range" id="opacitySlider" min="0" max="100" value="100">
+          </div>
+          <div class="key-title">Remove colours</div>
+          <div class="key-actions">
+            <button type="button" class="rot-btn primary" data-key-act="pick">Pick a colour</button>
+            <button type="button" class="rot-btn" data-key-act="restore" disabled>Restore original</button>
+          </div>
+          <div id="keyChips" class="key-chips"></div>
+          <fieldset id="keyOpts" class="key-opts" disabled>
+            <div class="label-row">
+              <label for="keyTol">Tolerance of the selected colour</label>
+              <span id="keyTolValue">25%</span>
+            </div>
+            <input type="range" id="keyTol" min="0" max="100" value="25">
+            <label class="check"><input type="checkbox" id="keySoft" checked> Smooth the edges</label>
+            <label class="check"><input type="checkbox" id="keyEdge"> Only the background touching the edges</label>
+          </fieldset>
+          <div class="control-group trans-fill">
+            <label for="bgFill">Transparent areas</label>
+            <div class="bg-line">
+              <label class="check"><input type="checkbox" id="bgFill"> Fill with a solid colour</label>
+              <input type="color" id="bgColor" value="#ffffff" aria-label="Background colour">
+            </div>
+            <div id="bgHint" class="hint"></div>
+          </div>
+          <div id="transHint" class="hint">Opacity fades the whole picture. Pick a colour to make it see-through, and pick as many as you need. Press Done to keep the changes and carry on editing. Works best on a plain background such as white paper.</div>
+        </details>
+
+        <details class="card panel fold" id="fmtPanel">
+          <summary><h3 class="panel-title">Output Format &amp; Quality</h3><span class="fold-sum" id="fmtSum"></span></summary>
           <div class="control-group">
             <label for="formatSelect">Output format</label>
             <select id="formatSelect">
@@ -203,7 +268,6 @@
               <option value="image/png" id="optPng">Convert to PNG (.png)</option>
               <option value="image/webp" id="optWebp">Convert to WebP (.webp)</option>
               <option value="image/bmp" id="optBmp">Convert to BMP (.bmp)</option>
-              <option value="image/gif" id="optGif">Convert to GIF (.gif)</option>
             </select>
           </div>
           <div class="control-group">
@@ -213,18 +277,18 @@
             </div>
             <input type="range" id="qualitySlider" min="1" max="90" value="80">
           </div>
-        </div>
+          <label class="check bw-check"><input type="checkbox" id="bwCheck"> Black &amp; white</label>
+        </details>
 
-        <div id="exifPanel" class="card panel">
-          <h3 class="panel-title">GPS / EXIF Check</h3>
-          <div><span id="exifBadge" class="privacy-badge neutral">Checking...</span></div>
+        <details id="exifPanel" class="card panel fold">
+          <summary><h3 class="panel-title">GPS / EXIF Check</h3><span id="exifBadge" class="privacy-badge neutral">Checking...</span></summary>
           <p id="exifMsg" class="exif-msg"></p>
           <dl id="exifList" class="exif-list"></dl>
           <div class="exif-actions">
             <button id="exifStripBtn" type="button" class="exif-btn primary" hidden>Remove GPS &amp; save original</button>
           </div>
-          <p class="hint">Remove GPS keeps your original picture, quality and size unchanged and erases only the location. Images saved with the Save button in the Result panel are re-created from the pixels, so they never contain location data.</p>
-        </div>
+          <p class="hint">Remove GPS keeps your original picture, quality and size unchanged and erases only the location. Images saved with the Save button in the Result panel are re-created from the pixels, so GPS, camera details and your name are left out. The Result panel then re-checks the file it is about to save and shows the outcome.</p>
+        </details>
 
         <div class="card panel">
           <h3 class="panel-title">Result</h3>
@@ -246,675 +310,20 @@
               <div id="savedPct" class="dash-val">-</div>
             </div>
           </div>
-          <button id="downloadBtn" class="download-btn">Save Image As...</button>
+          <div id="privCheck" class="priv-check" hidden>
+            <span id="privBadge" class="privacy-badge neutral">Checking...</span>
+            <span id="privMsg"></span>
+          </div>
+          <div class="btn-row">
+            <button id="downloadBtn" class="download-btn">Save Image As...</button>
+            <button id="copyBtn" class="download-btn secondary" title="Copy the result to the clipboard">Copy Image</button>
+          </div>
         </div>
 
       </aside>
     </div>
   </main>
 
-  <script>
-  let compressionTimeout = null;
-    const securityToggle = document.getElementById('securityToggle');
-    const privacyPanel = document.getElementById('privacyPanel');
-    const dropZone = document.getElementById('dropZone');
-    const imageInput = document.getElementById('imageInput');
-    const formatSelect = document.getElementById('formatSelect');
-    const optOriginal = document.getElementById('optOriginal');
-    const qualitySlider = document.getElementById('qualitySlider');
-    const qualityValue = document.getElementById('qualityValue');
-    const originalSizeText = document.getElementById('originalSize');
-    const compressedSizeText = document.getElementById('compressedSize');
-    const previewContainer = document.getElementById('previewContainer');
-    const layout = document.getElementById('layout');
-    const dzTitle = document.getElementById('dzTitle');
-    const dzSub = document.getElementById('dzSub');
-    const outDimsText = document.getElementById('outDims');
-    const savedPctText = document.getElementById('savedPct');
-    const cropWrap = document.getElementById('cropWrap');
-    const stageTitle = document.getElementById('stageTitle');
-    const stageHint = document.getElementById('stageHint');
-    const modeSeg = document.getElementById('modeSeg');
-    const downloadBtn = document.getElementById('downloadBtn');
-
-    const optJpeg = document.getElementById('optJpeg');
-    const optPng = document.getElementById('optPng');
-    const optWebp = document.getElementById('optWebp');
-    const optBmp = document.getElementById('optBmp');
-    const optGif = document.getElementById('optGif');
-
-    let currentFile = null;
-    let processedBlob = null;
-    let targetExtension = 'jpg';
-
-    // Interactive Privacy Panel click trigger
-    securityToggle.addEventListener('click', () => {
-      if (privacyPanel.style.display === 'block') {
-        privacyPanel.style.display = 'none';
-      } else {
-        privacyPanel.style.display = 'block';
-      }
-    });
-
-    function formatSize(bytes) {
-      if (!bytes) return '-';
-      return (bytes / 1024).toFixed(2) + ' KB';
-    }
-
-    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-over'); });
-    dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('drag-over'); });
-    
-    dropZone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropZone.classList.remove('drag-over');
-      if (e.dataTransfer.files.length > 0) { 
-        currentFile = e.dataTransfer.files[0]; 
-        handleNewFile();
-      }
-    });
-    
-    dropZone.addEventListener('click', () => imageInput.click());
-    
-    imageInput.addEventListener('change', (e) => {
-      if (e.target.files.length > 0) { 
-        currentFile = e.target.files[0]; 
-        handleNewFile();
-      }
-    });
-
-    function getCleanFormatName(mimeType, fileName) {
-      const type = mimeType ? mimeType.toLowerCase() : '';
-      if (type === 'image/jpeg' || type === 'image/jpg') return 'JPEG';
-      if (type === 'image/png') return 'PNG';
-      if (type === 'image/webp') return 'WebP';
-      if (type === 'image/gif') return 'GIF';
-      if (type === 'image/bmp' || fileName.toLowerCase().endsWith('.bmp')) return 'BMP';
-      return 'Unknown';
-    }
-
-    async function handleNewFile() {
-      optJpeg.style.display = 'block'; optPng.style.display = 'block';
-      optWebp.style.display = 'block'; optBmp.style.display = 'block'; optGif.style.display = 'block';
-
-      const formatName = getCleanFormatName(currentFile.type, currentFile.name);
-      optOriginal.textContent = 'Keep Original (' + formatName + ')';
-
-      if (formatName === 'JPEG') optJpeg.style.display = 'none';
-      else if (formatName === 'PNG') optPng.style.display = 'none';
-      else if (formatName === 'WebP') optWebp.style.display = 'none';
-      else if (formatName === 'BMP') optBmp.style.display = 'none';
-      else if (formatName === 'GIF') optGif.style.display = 'none';
-
-      formatSelect.value = 'original';
-      try {
-        await loadDims(currentFile);
-      } catch (err) {
-        dzTitle.textContent = 'Unable to read this image';
-        dzSub.textContent = 'Try another file';
-        console.error(err);
-        return;
-      }
-      dzTitle.textContent = currentFile.name;
-      dzSub.textContent = 'Click or drop to replace';
-      layout.classList.remove('empty');
-      runExifCheck(currentFile);
-      initSizeControls();
-      processImage();
-    }
-
-    function getExtension(mimeType) {
-      if (mimeType === 'image/png') return 'png';
-      if (mimeType === 'image/webp') return 'webp';
-      if (mimeType === 'image/bmp') return 'bmp';
-      if (mimeType === 'image/gif') return 'gif';
-      return 'jpg';
-    }
-
-    async function compressImage(file, quality, outputType, plan, grayscale) {
-      const imageBitmap = await createImageBitmap(file);
-      plan = plan || { sx: 0, sy: 0, sw: imageBitmap.width, sh: imageBitmap.height, dw: imageBitmap.width, dh: imageBitmap.height };
-      const canvas = document.createElement('canvas');
-      canvas.width = plan.dw;
-      canvas.height = plan.dh;
-      const ctx = canvas.getContext('2d');
-      
-      if (outputType === 'image/jpeg' || outputType === 'image/bmp') {
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-      
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(imageBitmap, plan.sx, plan.sy, plan.sw, plan.sh, 0, 0, plan.dw, plan.dh);
-      imageBitmap.close();
-
-      if (grayscale) {
-        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const d = imgData.data;
-        for (let i = 0; i < d.length; i += 4) {
-          const y = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
-          d[i] = d[i + 1] = d[i + 2] = y;
-        }
-        ctx.putImageData(imgData, 0, 0);
-      }
-      
-      return new Promise((resolve) => {
-        canvas.toBlob((blob) => { resolve(blob); }, outputType, quality);
-      });
-    }
-
-async function processImage() {
-  if (!currentFile) return;
-
-  originalSizeText.textContent = formatSize(currentFile.size);
-  compressedSizeText.textContent = 'Processing...';
-  outDimsText.textContent = '-';
-  savedPctText.textContent = '-';
-  savedPctText.classList.remove('good');
-  downloadBtn.style.display = 'none';
-
-  try {
-    const qualityDecimal = parseInt(qualitySlider.value) / 100;
-    let outputMimeType = currentFile.type;
-    
-    if (formatSelect.value !== 'original') {
-      outputMimeType = formatSelect.value;
-    }
-    
-    if (!outputMimeType || outputMimeType === '') {
-      if (currentFile.name.toLowerCase().endsWith('.bmp')) outputMimeType = 'image/bmp';
-      else outputMimeType = 'image/jpeg';
-    }
-    cropImg.classList.toggle('bw', document.getElementById('bwCheck').checked);
-
-
-    // Handle slider accessibility states for lossless formats
-    if (outputMimeType === 'image/png' || outputMimeType === 'image/bmp' || outputMimeType === 'image/gif') {
-      qualitySlider.disabled = true;
-      qualitySlider.style.opacity = "0.4";
-      qualityValue.textContent = "N/A (Lossless)";
-    } else {
-      qualitySlider.disabled = false;
-      qualitySlider.style.opacity = "1";
-      qualityValue.textContent = qualitySlider.value + '%';
-    }
-
-    targetExtension = getExtension(outputMimeType);
-    const plan = getPlan();
-    updateDimInfo(plan);
-    processedBlob = await compressImage(currentFile, qualityDecimal, outputMimeType, plan, document.getElementById('bwCheck').checked);
-    compressedSizeText.textContent = formatSize(processedBlob.size);
-    outDimsText.textContent = plan.dw + ' × ' + plan.dh;
-    if (modeSelect.value === 'none') {
-      const pct = Math.round((1 - processedBlob.size / currentFile.size) * 100);
-      savedPctText.textContent = pct >= 0 ? pct + '% smaller' : Math.abs(pct) + '% larger';
-      savedPctText.classList.toggle('good', pct > 0);
-    } else {
-      savedPctText.textContent = '-';
-    }
-
-    const imgUrl = URL.createObjectURL(processedBlob);
-    
-    // Look for an existing preview image on the page
-    let existingImg = previewContainer.querySelector('img');
-    
-    if (existingImg) {
-      // Clean up the browser memory allocated for the old image URL
-      const oldUrl = existingImg.src;
-      
-      // Update the source in-place to prevent screen flickering
-      existingImg.src = imgUrl;
-      
-      // Safely revoke the old object URL after the image switches
-      existingImg.onload = () => {
-        if (oldUrl.startsWith('blob:')) {
-          URL.revokeObjectURL(oldUrl);
-        }
-      };
-    } else {
-      // Create the image element for the first time if it doesn't exist yet
-      const img = document.createElement('img');
-      img.src = imgUrl;
-      previewContainer.appendChild(img);
-    }
-
-    if (window.showSaveFilePicker) downloadBtn.textContent = "Save Image As...";
-    else downloadBtn.textContent = "Download Image";
-    downloadBtn.style.display = 'block';
-
-  } catch (error) {
-    compressedSizeText.textContent = 'Error';
-    console.error(error);
-  }
-}
-
-
-
-    function triggerNormalDownload(suggestedName) {
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(processedBlob);
-      link.download = suggestedName;
-      link.click();
-    }
-
-    async function saveFileAs() {
-      if (!processedBlob) return;
-      const lastDot = currentFile.name.lastIndexOf('.');
-      const baseName = lastDot !== -1 ? currentFile.name.substring(0, lastDot) : 'image';
-      const suffix = { none: '-processed', resize: '-resized', crop: '-cropped' }[modeSelect.value];
-      const suggestedName = baseName + suffix + '.' + targetExtension;
-
-      if (window.showSaveFilePicker) {
-        try {
-          const typeKey = processedBlob.type || 'image/jpeg';
-          const options = {
-            suggestedName: suggestedName,
-            types: [{ description: 'Image', accept: { [typeKey]: ['.' + targetExtension] } }]
-          };
-          const handle = await window.showSaveFilePicker(options);
-          const writable = await handle.createWritable();
-          await writable.write(processedBlob);
-          await writable.close();
-        } catch (err) {
-          if (err.name !== 'AbortError') triggerNormalDownload(suggestedName);
-        }
-      } else {
-        triggerNormalDownload(suggestedName);
-      }
-    }
-
-    downloadBtn.addEventListener('click', saveFileAs);
-    formatSelect.addEventListener('change', processImage);
-
-    // ---------- Resize / Crop ----------
-    const MAX_DIM = 16384;
-    const sizeGroup = document.getElementById('sizeGroup');
-    const modeSelect = document.getElementById('modeSelect');
-    const dimInfo = document.getElementById('dimInfo');
-    const resizePanel = document.getElementById('resizePanel');
-    const resizeUnit = document.getElementById('resizeUnit');
-    const resizeW = document.getElementById('resizeW');
-    const resizeH = document.getElementById('resizeH');
-    const resizeLock = document.getElementById('resizeLock');
-    const cropPanel = document.getElementById('cropPanel');
-    const cropRatio = document.getElementById('cropRatio');
-    const cropImg = document.getElementById('cropImg');
-    const cropBox = document.getElementById('cropBox');
-    const cropW = document.getElementById('cropW');
-    const cropH = document.getElementById('cropH');
-
-    let nw = 0, nh = 0, srcUrl = null;
-    let lastUnit = 'px';
-    let ratio = 0; // 0 = free crop
-    const crop = { x: 0, y: 0, w: 0, h: 0 };
-    let drag = null;
-
-    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-
-    function scheduleProcess(delay) {
-      clearTimeout(compressionTimeout);
-      compressionTimeout = setTimeout(processImage, delay);
-    }
-
-    function loadDims(file) {
-      return new Promise((resolve, reject) => {
-        if (srcUrl) URL.revokeObjectURL(srcUrl);
-        srcUrl = URL.createObjectURL(file);
-        cropImg.onload = () => { nw = cropImg.naturalWidth; nh = cropImg.naturalHeight; resolve(); };
-        cropImg.onerror = () => reject(new Error('Unable to read image'));
-        cropImg.src = srcUrl;
-      });
-    }
-
-    function getResizeDims(unit) {
-      unit = unit || resizeUnit.value;
-      const vw = parseFloat(resizeW.value), vh = parseFloat(resizeH.value);
-      let w, h;
-      if (unit === '%') {
-        w = nw * (vw > 0 ? vw : 100) / 100;
-        h = nh * (vh > 0 ? vh : 100) / 100;
-      } else {
-        w = vw > 0 ? vw : nw;
-        h = vh > 0 ? vh : nh;
-      }
-      return { w: clamp(Math.round(w), 1, MAX_DIM), h: clamp(Math.round(h), 1, MAX_DIM) };
-    }
-
-    function setResizeInputs(w, h) {
-      if (resizeUnit.value === '%') {
-        resizeW.value = +(w / nw * 100).toFixed(1);
-        resizeH.value = +(h / nh * 100).toFixed(1);
-      } else {
-        resizeW.value = w;
-        resizeH.value = h;
-      }
-    }
-
-    // Preset output sizes in pixels (print sizes at 300 DPI)
-    const mm = (v) => Math.round(v / 25.4 * 300);
-    const PRESETS = {
-      'in-pass': [mm(35), mm(45)], 'uk-pass': [mm(35), mm(45)], 'us-2x2': [600, 600], 'in-visa': [600, 600],
-      'cn-pass': [mm(33), mm(48)], 'ca-pass': [mm(50), mm(70)], 'sa-visa': [mm(40), mm(60)],
-      'pan': [mm(25), mm(35)], 'stamp': [mm(20), mm(25)], 'id-35': [mm(30), mm(40)],
-      '4x6': [1200, 1800], '5x7': [1500, 2100], '8x10': [2400, 3000],
-      'ig-sq': [1080, 1080], 'ig-pt': [1080, 1350], 'story': [1080, 1920], 'yt': [1280, 720],
-      'fb-cover': [820, 312], 'x-header': [1500, 500], 'li-banner': [1584, 396], 'profile': [400, 400]
-    };
-    const presetOpts = document.getElementById('presetOpts');
-    const presetExact = document.getElementById('presetExact');
-    const presetExactLabel = document.getElementById('presetExactLabel');
-    const presetWarn = document.getElementById('presetWarn');
-
-    function getPreset() {
-      return cropRatio.value.startsWith('p:') ? PRESETS[cropRatio.value.slice(2)] : null;
-    }
-
-    function getPlan() {
-      const mode = modeSelect.value;
-      if (mode === 'crop') {
-        const p = getPreset();
-        const exact = p && presetExact.checked;
-        return { sx: crop.x, sy: crop.y, sw: crop.w, sh: crop.h, dw: exact ? p[0] : crop.w, dh: exact ? p[1] : crop.h };
-      }
-      if (mode === 'resize') { const d = getResizeDims(); return { sx: 0, sy: 0, sw: nw, sh: nh, dw: d.w, dh: d.h }; }
-      return { sx: 0, sy: 0, sw: nw, sh: nh, dw: nw, dh: nh };
-    }
-
-    function updateDimInfo(plan) {
-      dimInfo.textContent = 'Original ' + nw + ' × ' + nh + ' px  →  Output ' + plan.dw + ' × ' + plan.dh + ' px';
-      const p = getPreset();
-      presetWarn.textContent = (modeSelect.value === 'crop' && p && presetExact.checked && (crop.w < p[0] || crop.h < p[1]))
-        ? 'Selected area (' + crop.w + ' × ' + crop.h + ' px) is smaller than ' + p[0] + ' × ' + p[1] + ' px, so the photo will be enlarged and may look soft.'
-        : '';
-    }
-
-    function setCrop(x, y, w, h) {
-      w = clamp(Math.round(w), 1, nw);
-      h = clamp(Math.round(h), 1, nh);
-      crop.w = w; crop.h = h;
-      crop.x = clamp(Math.round(x), 0, nw - w);
-      crop.y = clamp(Math.round(y), 0, nh - h);
-    }
-
-    function cropScale() { return cropImg.clientWidth / nw; }
-
-    function renderCrop(skipInputs) {
-      const s = cropScale();
-      if (!s) return;
-      cropBox.style.left = (crop.x * s) + 'px';
-      cropBox.style.top = (crop.y * s) + 'px';
-      cropBox.style.width = (crop.w * s) + 'px';
-      cropBox.style.height = (crop.h * s) + 'px';
-      if (!skipInputs) { cropW.value = crop.w; cropH.value = crop.h; }
-    }
-
-    function defaultCrop() {
-      setCrop(nw * 0.1, nh * 0.1, nw * 0.8, nh * 0.8);
-    }
-
-    function applyRatio() {
-      const v = cropRatio.value;
-      const preset = getPreset();
-      presetOpts.style.display = preset ? 'block' : 'none';
-      if (preset) presetExactLabel.textContent = 'Save at exact size (' + preset[0] + ' × ' + preset[1] + ' px)';
-      if (v === 'free') ratio = 0;
-      else if (v === 'original') ratio = nw / nh;
-      else if (preset) ratio = preset[0] / preset[1];
-      else { const p = v.split(':').map(Number); ratio = p[0] / p[1]; }
-      cropBox.classList.toggle('locked', !!ratio);
-      if (ratio) {
-        const cx = crop.x + crop.w / 2, cy = crop.y + crop.h / 2;
-        const w = Math.min(nw, nh * ratio) * 0.8;
-        const h = w / ratio;
-        setCrop(cx - w / 2, cy - h / 2, w, h);
-      }
-      renderCrop();
-    }
-
-    function applyMode() {
-      const mode = modeSelect.value;
-      resizePanel.style.display = mode === 'resize' ? 'block' : 'none';
-      cropPanel.style.display = mode === 'crop' ? 'block' : 'none';
-      previewContainer.style.display = mode === 'crop' ? 'none' : 'block';
-      cropWrap.style.display = mode === 'crop' ? 'block' : 'none';
-      stageTitle.textContent = mode === 'crop' ? 'Crop' : 'Preview';
-      stageHint.textContent = mode === 'crop' ? 'Drag the box to move, drag corners to resize. The darkened area is removed.' : 'Output preview';
-      modeSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
-      if (mode === 'crop') requestAnimationFrame(() => renderCrop());
-    }
-
-    function initSizeControls() {
-      modeSelect.value = 'none';
-      cropRatio.value = 'free';
-      presetOpts.style.display = 'none';
-      resizeUnit.value = 'px';
-      lastUnit = 'px';
-      resizeLock.checked = true;
-      setResizeInputs(nw, nh);
-      ratio = 0;
-      cropBox.classList.remove('locked');
-      defaultCrop();
-      sizeGroup.style.display = 'block';
-      applyMode();
-    }
-
-    modeSelect.addEventListener('change', () => { applyMode(); processImage(); });
-    modeSeg.addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-mode]');
-      if (!b || b.dataset.mode === modeSelect.value) return;
-      modeSelect.value = b.dataset.mode;
-      modeSelect.dispatchEvent(new Event('change'));
-    });
-
-    resizeUnit.addEventListener('change', () => {
-      const d = getResizeDims(lastUnit);
-      lastUnit = resizeUnit.value;
-      setResizeInputs(d.w, d.h);
-      scheduleProcess(250);
-    });
-
-    function onResizeInput(changed) {
-      const v = parseFloat(changed.value);
-      if (v > 0 && resizeLock.checked) {
-        if (resizeUnit.value === '%') {
-          (changed === resizeW ? resizeH : resizeW).value = v;
-        } else if (changed === resizeW) {
-          resizeH.value = Math.max(1, Math.round(v * nh / nw));
-        } else {
-          resizeW.value = Math.max(1, Math.round(v * nw / nh));
-        }
-      }
-      scheduleProcess(300);
-    }
-    resizeW.addEventListener('input', () => onResizeInput(resizeW));
-    resizeH.addEventListener('input', () => onResizeInput(resizeH));
-    resizeLock.addEventListener('change', () => { if (resizeLock.checked) onResizeInput(resizeW); });
-
-    cropRatio.addEventListener('change', () => { applyRatio(); processImage(); });
-    presetExact.addEventListener('change', processImage);
-    document.getElementById('bwCheck').addEventListener('change', () => { cropImg.classList.toggle('bw', document.getElementById('bwCheck').checked); processImage(); });
-
-    function onCropInput(changed) {
-      let w = crop.w, h = crop.h;
-      const v = Math.round(parseFloat(changed.value));
-      if (!(v > 0)) return;
-      if (changed === cropW) {
-        w = clamp(v, 1, nw);
-        if (ratio) h = Math.round(w / ratio);
-        if (h > nh) { h = nh; w = Math.round(h * ratio); }
-      } else {
-        h = clamp(v, 1, nh);
-        if (ratio) w = Math.round(h * ratio);
-        if (w > nw) { w = nw; h = Math.round(w / ratio); }
-      }
-      setCrop(crop.x, crop.y, w, h);
-      renderCrop();
-      if (changed === cropW) cropH.value = crop.h; else cropW.value = crop.w;
-      scheduleProcess(300);
-    }
-    cropW.addEventListener('input', () => onCropInput(cropW));
-    cropH.addEventListener('input', () => onCropInput(cropH));
-
-    function dragResize(handle, o, dx, dy) {
-      const hasN = handle.includes('n'), hasS = handle.includes('s');
-      const hasW = handle.includes('w'), hasE = handle.includes('e');
-      const minS = Math.min(Math.max(1, Math.ceil(24 / cropScale())), nw, nh);
-      if (!ratio) {
-        let l = o.x, r = o.x + o.w, t = o.y, b = o.y + o.h;
-        if (hasW) l = clamp(o.x + dx, 0, r - minS);
-        if (hasE) r = clamp(o.x + o.w + dx, l + minS, nw);
-        if (hasN) t = clamp(o.y + dy, 0, b - minS);
-        if (hasS) b = clamp(o.y + o.h + dy, t + minS, nh);
-        setCrop(l, t, r - l, b - t);
-        return;
-      }
-      const ax = hasE ? o.x : o.x + o.w, ay = hasS ? o.y : o.y + o.h;
-      const px = (hasE ? o.x + o.w : o.x) + dx, py = (hasS ? o.y + o.h : o.y) + dy;
-      let w = Math.max((px - ax) * (hasE ? 1 : -1), (py - ay) * (hasS ? 1 : -1) * ratio);
-      const limW = Math.min(hasE ? nw - ax : ax, (hasS ? nh - ay : ay) * ratio);
-      w = Math.min(limW, Math.max(w, minS * Math.max(1, ratio)));
-      const h = w / ratio;
-      setCrop(hasE ? ax : ax - w, hasS ? ay : ay - h, w, h);
-    }
-
-    cropBox.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      cropBox.setPointerCapture(e.pointerId);
-      drag = { handle: e.target.dataset.h || 'move', sx: e.clientX, sy: e.clientY, o: { ...crop } };
-    });
-    cropBox.addEventListener('pointermove', (e) => {
-      if (!drag) return;
-      const s = cropScale();
-      const dx = (e.clientX - drag.sx) / s, dy = (e.clientY - drag.sy) / s;
-      if (drag.handle === 'move') setCrop(drag.o.x + dx, drag.o.y + dy, drag.o.w, drag.o.h);
-      else dragResize(drag.handle, drag.o, dx, dy);
-      renderCrop();
-      scheduleProcess(200);
-    });
-    const endDrag = () => { if (drag) { drag = null; scheduleProcess(0); } };
-    cropBox.addEventListener('pointerup', endDrag);
-    cropBox.addEventListener('pointercancel', endDrag);
-    window.addEventListener('resize', () => { if (modeSelect.value === 'crop') renderCrop(true); });
-
-	// Smart Split-Engine Listener for Mobile and Desktop
-	function isMobileDevice() {
-	  return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-	}
-
-	if (isMobileDevice()) {
-	  // MOBILE BEHAVIOR: Updates number instantly, but ONLY runs compression when finger lifts up
-	  qualitySlider.addEventListener('input', (e) => {
-		qualityValue.textContent = e.target.value + '%';
-	  });
-	  
-	  qualitySlider.addEventListener('change', () => {
-		processImage(); // Fires exactly once when thumb leaves the screen
-	  });
-	} else {
-	  // DESKTOP BEHAVIOR: Continuous processing for smooth real-time tracking with a mouse
-	  qualitySlider.addEventListener('input', (e) => {
-		qualityValue.textContent = e.target.value + '%';
-		processImage(); 
-	  });
-	}
-	
-
-    // ---------- GPS / EXIF checker (uses exif.js, native code only) ----------
-    const exifBadge = document.getElementById('exifBadge');
-    const exifMsg = document.getElementById('exifMsg');
-    const exifList = document.getElementById('exifList');
-    const exifStripBtn = document.getElementById('exifStripBtn');
-    let exifToken = 0;
-    let exifBuffer = null;
-
-    function setExif(kind, badge, msg) {
-      exifBadge.className = 'privacy-badge ' + kind;
-      exifBadge.textContent = badge;
-      exifMsg.textContent = msg;
-    }
-
-    function addExifRow(label, value) {
-      const dt = document.createElement('dt');
-      dt.textContent = label;
-      const dd = document.createElement('dd');
-      dd.textContent = value;
-      exifList.appendChild(dt);
-      exifList.appendChild(dd);
-    }
-
-    async function runExifCheck(file) {
-      const token = ++exifToken;
-      exifBuffer = null;
-      exifList.textContent = '';
-      exifStripBtn.hidden = true;
-      setExif('neutral', 'Checking...', '');
-
-      let buf;
-      try {
-        buf = await file.arrayBuffer();
-      } catch (err) {
-        if (token === exifToken) setExif('neutral', 'Not checked', 'This file could not be read.');
-        return;
-      }
-      if (token !== exifToken) return;
-
-      const r = ExifTool.inspect(buf);
-      const i = r.info;
-      const cameraRows = () => {
-        const cam = [i.make, i.model].filter(Boolean).join(' ');
-        if (cam) addExifRow('Camera', cam);
-        if (i.dateTaken || i.dateTime) addExifRow('Taken', i.dateTaken || i.dateTime);
-        if (i.lens) addExifRow('Lens', i.lens);
-        if (i.serial) addExifRow('Serial no.', i.serial);
-        if (i.owner) addExifRow('Owner', i.owner);
-        if (i.software) addExifRow('Software', i.software);
-      };
-
-      if (r.format === 'other') {
-        setExif('neutral', 'Not checked', 'Only JPEG, PNG and WebP files are checked for location data.');
-        return;
-      }
-
-      if (r.gps.found) {
-        setExif('warn', 'Location found', 'This photo records where it was taken. Anyone you send this original file to can see it.');
-        addExifRow('Latitude', fmtCoord(r.gps.lat, 'N', 'S'));
-        addExifRow('Longitude', fmtCoord(r.gps.lon, 'E', 'W'));
-        if (r.gps.alt != null) addExifRow('Altitude', Math.round(r.gps.alt) + ' m');
-        addExifRow('Stored in', r.gps.source);
-        cameraRows();
-      } else if (r.hasExif || r.hasXmp) {
-        const extra = exifList.children.length;
-        cameraRows();
-        setExif('ok', 'No location',
-          (r.gps.hasFields ? 'GPS fields exist but hold no coordinates.' : 'This photo has no GPS location.') +
-          (exifList.children.length > extra ? ' It does carry camera details, listed below.' : ''));
-      } else {
-        setExif('ok', 'No metadata', 'This file has no EXIF or GPS data.');
-      }
-
-      if (r.gps.hasFields) {
-        exifBuffer = buf;
-        exifStripBtn.hidden = false;
-      }
-    }
-
-    function fmtCoord(v, pos, neg) {
-      return Math.abs(v).toFixed(6) + '\u00B0 ' + (v >= 0 ? pos : neg);
-    }
-
-    exifStripBtn.addEventListener('click', () => {
-      if (!exifBuffer || !currentFile) return;
-      const out = ExifTool.stripGps(exifBuffer);
-      const dot = currentFile.name.lastIndexOf('.');
-      const base = dot !== -1 ? currentFile.name.substring(0, dot) : 'image';
-      const ext = dot !== -1 ? currentFile.name.substring(dot) : '';
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob([out.data], { type: currentFile.type || 'application/octet-stream' }));
-      link.download = base + '-no-gps' + ext;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-    });
-
-  </script>
+  <script src="/image-processor/script.js"></script>
 </body>
 </html>

@@ -3,6 +3,7 @@ class SiteHeader extends HTMLElement {
         const root = this.getAttribute('root') || '';
         const active = this.getAttribute('active') || '';
         this.innerHTML = `
+        <div class="promise-strip">The best software doesn't always need your data.</div>
         <header>
             <div class="header-inner">
                 <a href="${root}index.html" class="brand">
