@@ -3,7 +3,7 @@ import { state } from './state.js';
 import { $, cv, mk, status } from './dom.js';
 import { loadMedia } from './media.js';
 import { startAudio, stopAudio } from './playback.js';
-import { draw } from './render.js';
+import { CARDSC, draw, gproxy } from './render.js';
 import { numIn, setEnd, setStart } from './script.js';
 import { bulletTime } from './util.js';
 
@@ -218,18 +218,308 @@ export function revealT(i) {
   return Math.min(state.TOT - 0.1, us + Math.max(0.1, Math.min(u, d - 0.35)));
 }
 
+/* A small preview picture (or paused video frame) of a media object. */
+function mediaThumb(o, alt) {
+  var im = document.createElement(o.v ? 'video' : 'img');
+  im.style.cssText = 'width:56px;height:40px;object-fit:cover;border-radius:4px';
+  if (o.v) {
+    im.src = o.url + '#t=0.1';
+    im.muted = true;
+    im.preload = 'metadata';
+    im.playsInline = true;
+    im.style.pointerEvents = 'none';
+  } else {
+    im.src = o.url;
+    im.alt = alt;
+  }
+  return im;
+}
+
+function clearMsel() {
+  state.MSEL = null;
+  cv.style.touchAction = '';
+  cv.style.cursor = '';
+}
+
+/* Select the shared picture or video in scene s, so its Size slider shows and it can be dragged on the preview. */
+function selShared(s) {
+  setPsel(null);
+  state.playing = false;
+  stopAudio();
+  $('play').textContent = 'Play';
+  var o = gproxy(s);
+  /* The scene is about to be edited: give it its own copy of the Design step's size and place. */
+  if (!s.gp && state.GBG.gp) s.gp = { cx: state.GBG.gp.cx, cy: state.GBG.gp.cy, z: state.GBG.gp.z };
+  state.MSEL = state.MSEL && state.MSEL.o === o ? null : { s: s, o: o };
+  cv.style.touchAction = state.MSEL ? 'none' : '';
+  cv.style.cursor = state.MSEL ? 'move' : '';
+  if (state.MSEL) state.tpos = revealT(state.SC.indexOf(s));
+  renderScenes();
+  draw(state.tpos);
+  var sz =
+    state.MSEL &&
+    document.querySelector('[aria-label="Size of the shared picture or video in percent"]');
+  if (sz) sz.scrollIntoView({ block: 'nearest' });
+}
+
+/* Design step: select the video behind the card, so its Size slider shows and it can be dragged on the preview. */
+function selCard() {
+  var o = gproxy(CARDSC);
+  state.MSEL = state.MSEL && state.MSEL.o === o ? null : { s: CARDSC, o: o };
+  renderScenes();
+  draw(state.tpos);
+}
+
+/* Design step: the video that came with the voice-over. Its size and place here are the default for every scene
+   (a scene can set its own on the Scenes step), and it can be dragged on the preview. */
+function renderCardVideo() {
+  var box = $('gbg'),
+    g = state.GBG;
+  box.textContent = '';
+  box.hidden = !g;
+  if (!g) return;
+  var sel = !!(state.MSEL && state.MSEL.s === CARDSC),
+    hd = document.createElement('h2');
+  hd.textContent = 'Video behind the card and every scene';
+  hd.style.fontSize = '15px';
+  box.appendChild(hd);
+  var t = document.createElement('div');
+  t.className = 'row';
+  t.style.alignItems = 'center';
+  var b = document.createElement('button');
+  b.style.cssText =
+    'padding:0;line-height:0;background:none;border-radius:6px;border:2px solid ' + (sel ? '#2d7bff' : 'transparent');
+  b.title = 'Click to move or resize it on the preview.';
+  b.setAttribute('aria-label', 'Move or resize the video on the preview');
+  b.setAttribute('aria-pressed', sel);
+  b.appendChild(mediaThumb(g.o, 'Video'));
+  b.onclick = selCard;
+  var nm = document.createElement('span');
+  nm.textContent = g.o.file ? g.o.file.name : 'Video';
+  nm.style.cssText = 'font-size:13px;color:var(--muted)';
+  t.appendChild(b);
+  t.appendChild(nm);
+  box.appendChild(t);
+  var ol = document.createElement('label');
+  ol.className = 'f';
+  ol.style.cssText = 'flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap';
+  ol.appendChild(document.createTextNode('Video opacity'));
+  var orr = document.createElement('input');
+  orr.type = 'range';
+  orr.min = 10;
+  orr.max = 100;
+  orr.value = g.op || 30;
+  orr.style.cssText = 'flex:1 1 140px;width:auto';
+  orr.setAttribute('aria-label', 'Video opacity in percent');
+  var ov = document.createElement('span');
+  ov.textContent = orr.value + '%';
+  ov.style.cssText = 'min-width:3em;font-size:13px';
+  orr.oninput = function () {
+    g.op = +orr.value;
+    ov.textContent = orr.value + '%';
+    draw(state.tpos);
+  };
+  ol.appendChild(orr);
+  ol.appendChild(ov);
+  box.appendChild(ol);
+  if (sel) {
+    var cr = document.createElement('div');
+    cr.className = 'row';
+    cr.style.alignItems = 'center';
+    var zl = document.createElement('span');
+    zl.textContent = 'Size';
+    zl.style.cssText = 'font-size:13px;color:var(--muted)';
+    var zr = document.createElement('input');
+    zr.type = 'range';
+    zr.min = 10;
+    zr.max = 300;
+    zr.value = Math.round((g.gp ? g.gp.z : 1) * 100);
+    zr.setAttribute('aria-label', 'Size of the video in percent');
+    zr.style.flex = '1 1 120px';
+    var zv = document.createElement('span');
+    zv.textContent = zr.value + '%';
+    zv.style.cssText = 'font-size:13px;min-width:3em';
+    zr.oninput = function () {
+      if (!g.gp) g.gp = { cx: 0.5, cy: 0.5, z: 1 };
+      g.gp.z = zr.value / 100;
+      zv.textContent = zr.value + '%';
+      draw(state.tpos);
+    };
+    var rs = document.createElement('button');
+    rs.textContent = 'Reset';
+    rs.title = 'Fill the frame again';
+    rs.onclick = function () {
+      g.gp = undefined;
+      renderScenes();
+      draw(state.tpos);
+    };
+    var ap = document.createElement('button');
+    ap.textContent = 'Use this size and place in all scenes';
+    ap.title = 'Replaces any size and place set on the Scenes step.';
+    ap.onclick = function () {
+      state.SC.forEach(function (x) {
+        x.gp = undefined;
+      });
+      status('Every scene now uses this size and place.');
+      draw(state.tpos);
+    };
+    var zh = document.createElement('span');
+    zh.textContent = '100% fills the frame. Drag the video on the preview to move it.';
+    zh.style.cssText = 'font-size:12px;color:var(--muted)';
+    [zl, zr, zv, rs, ap, zh].forEach(function (x) {
+      cr.appendChild(x);
+    });
+    box.appendChild(cr);
+  } else {
+    var sh = document.createElement('span');
+    sh.textContent = 'Click the picture above to move or resize it on the preview. Each scene can still set its own on the Scenes step.';
+    sh.style.cssText = 'font-size:12px;color:var(--muted)';
+    box.appendChild(sh);
+  }
+}
+
+/* The shared picture or video's controls inside scene card s: show or hide it, then size and place it on the preview. */
+function sharedRow(s, i) {
+  var g = state.GBG;
+  if (!g) return null;
+  var shown = !g.off.has(s),
+    sel = shown && !!(state.MSEL && state.MSEL.s === s && state.MSEL.o.gx),
+    w = document.createElement('div');
+  w.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+  var t = document.createElement('div');
+  t.className = 'row';
+  t.style.alignItems = 'center';
+  var l = document.createElement('label');
+  l.style.cssText = 'display:inline-flex;gap:4px;align-items:center;font-size:13px';
+  var c = document.createElement('input');
+  c.type = 'checkbox';
+  c.checked = !g.off.has(s);
+  c.setAttribute('aria-label', 'Show the shared picture or video in scene ' + (i + 1));
+  c.onchange = function () {
+    if (c.checked) g.off.delete(s);
+    else {
+      g.off.add(s);
+      if (state.MSEL && state.MSEL.s === s && state.MSEL.o.gx) clearMsel();
+    }
+    renderScenes();
+    draw(state.tpos);
+  };
+  l.appendChild(c);
+  l.appendChild(document.createTextNode('Show the shared picture or video in this scene'));
+  t.appendChild(l);
+  if (shown) {
+    var b = document.createElement('button');
+    b.style.cssText =
+      'padding:0;line-height:0;background:none;border-radius:6px;border:2px solid ' +
+      (sel ? '#2d7bff' : 'transparent');
+    b.title = 'Click to move or resize it on the preview.';
+    b.setAttribute('aria-label', 'Move or resize the shared picture or video in scene ' + (i + 1) + ' on the preview');
+    b.setAttribute('aria-pressed', sel);
+    b.appendChild(mediaThumb(g.o, 'Shared picture'));
+    b.onclick = function () {
+      selShared(s);
+    };
+    t.appendChild(b);
+  }
+  w.appendChild(t);
+  if (shown) {
+    var ol = document.createElement('label');
+    ol.className = 'f';
+    ol.style.cssText = 'flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap';
+    ol.appendChild(document.createTextNode('Shared picture or video opacity'));
+    var orr = document.createElement('input');
+    orr.type = 'range';
+    orr.min = 10;
+    orr.max = 100;
+    orr.value = s.gop || g.op || 30;
+    orr.style.cssText = 'flex:1 1 140px;width:auto';
+    orr.setAttribute('aria-label', 'Shared picture or video opacity for scene ' + (i + 1) + ' in percent');
+    var ov = document.createElement('span');
+    ov.textContent = orr.value + '%';
+    ov.style.cssText = 'min-width:3em;font-size:13px';
+    orr.oninput = function () {
+      s.gop = +orr.value;
+      ov.textContent = orr.value + '%';
+      draw(state.tpos);
+    };
+    ol.appendChild(orr);
+    ol.appendChild(ov);
+    w.appendChild(ol);
+  }
+  if (sel) {
+    var cr = document.createElement('div');
+    cr.className = 'row';
+    cr.style.alignItems = 'center';
+    var zl = document.createElement('span');
+    zl.textContent = 'Size';
+    zl.style.cssText = 'font-size:13px;color:var(--muted)';
+    var zr = document.createElement('input');
+    zr.type = 'range';
+    zr.min = 10;
+    zr.max = 300;
+    zr.value = Math.round((s.gp ? s.gp.z : 1) * 100);
+    zr.setAttribute('aria-label', 'Size of the shared picture or video in percent');
+    zr.style.flex = '1 1 120px';
+    var zv = document.createElement('span');
+    zv.textContent = zr.value + '%';
+    zv.style.cssText = 'font-size:13px;min-width:3em';
+    zr.oninput = function () {
+      if (!s.gp) s.gp = { cx: 0.5, cy: 0.5, z: 1 };
+      s.gp.z = zr.value / 100;
+      zv.textContent = zr.value + '%';
+      draw(state.tpos);
+    };
+    var rs = document.createElement('button');
+    rs.textContent = 'Reset';
+    rs.title = 'Fill the frame again';
+    rs.onclick = function () {
+      s.gp = { cx: 0.5, cy: 0.5, z: 1 };
+      renderScenes();
+      draw(state.tpos);
+    };
+    var ap = document.createElement('button');
+    ap.textContent = 'Use this size and place in all scenes';
+    ap.onclick = function () {
+      state.SC.forEach(function (x) {
+        x.gp = s.gp ? { cx: s.gp.cx, cy: s.gp.cy, z: s.gp.z } : undefined;
+      });
+      status('This size and place is now used in every scene.');
+      draw(state.tpos);
+    };
+    var zh = document.createElement('span');
+    zh.textContent = '100% fills the frame. Drag it on the preview to move it.';
+    zh.style.cssText = 'font-size:12px;color:var(--muted)';
+    [zl, zr, zv, rs, ap, zh].forEach(function (x) {
+      cr.appendChild(x);
+    });
+    w.appendChild(cr);
+  } else if (shown) {
+    var sh = document.createElement('span');
+    sh.textContent = 'Click the picture above to move or resize it on the preview.';
+    sh.style.cssText = 'font-size:12px;color:var(--muted)';
+    w.appendChild(sh);
+  }
+  return w;
+}
+
 export function renderScenes() {
   var box = $('sc');
   box.textContent = '';
   if (state.PSEL && state.SC.indexOf(state.PSEL.s) < 0) setPsel(null);
   if (
     state.MSEL &&
-    (state.SC.indexOf(state.MSEL.s) < 0 || (state.MSEL.s.imgs || []).indexOf(state.MSEL.o) < 0)
+    (state.MSEL.s === CARDSC
+      ? !state.GBG
+      : state.SC.indexOf(state.MSEL.s) < 0 ||
+        (state.MSEL.o.gx
+          ? !state.GBG || state.GBG.off.has(state.MSEL.s)
+          : (state.MSEL.s.imgs || []).indexOf(state.MSEL.o) < 0))
   ) {
     state.MSEL = null;
     cv.style.touchAction = '';
     cv.style.cursor = '';
   }
+  renderCardVideo();
   state.SC.forEach(function (s, i) {
     var d = document.createElement('div');
     d.className = 'sc';
@@ -497,6 +787,8 @@ export function renderScenes() {
     d.appendChild(det);
     inner.appendChild(op);
     inner.appendChild(bctl);
+    var shr = sharedRow(s, i);
+    if (shr) inner.appendChild(shr);
     inner.appendChild(lab);
     if (s.imgs && s.imgs.length) {
       inner.appendChild(th);
@@ -529,7 +821,7 @@ export function renderScenes() {
       ol.appendChild(ov);
       inner.appendChild(ol);
     }
-    if (state.MSEL && state.MSEL.s === s) {
+    if (state.MSEL && state.MSEL.s === s && !state.MSEL.o.gx) {
       var o = state.MSEL.o,
         cr = document.createElement('div');
       cr.className = 'row';

@@ -124,6 +124,29 @@ that would need more than 300 MB uses its first frame only (the status line says
 GIF, or a browser without `ImageDecoder` (for example Firefox), shows the first frame. The original
 file is what a saved project keeps.
 
+## Video voice-over
+
+On the Script and voice-over step, the voice-over upload also takes a video (for example MP4 or WebM). Its
+sound is the voice-over, exactly as for an audio file, and the video itself plays behind the opening card and
+every scene from 0:00, carrying on from one scene to the next. It is `state.GBG` (`{ o, off, op }`), drawn by
+`gbgDraw()` in `src/render.js`. The picture is muted (the sound comes from the voice-over), so playback and the
+MP4 export need nothing extra for audio. Uploading or recording another voice-over, or removing it, drops the
+video. A saved project keeps the video inside its `audio` entry, and `gbg` holds only the settings.
+
+On the Design step, a "Video behind the card and every scene" panel shows when a video voice-over is loaded. Click
+its thumbnail to size it (10 to 300%) and drag it on the preview; opacity is there too. That size and place
+(`state.GBG.gp`) is the default for every scene, and "Use this size and place in all scenes" there clears the
+per-scene settings. Choosing a scene's own size on the Scenes step copies the default into that scene first
+(`scene.gp`), so each scene can then differ.
+
+
+On the Scenes step, open "More options" in a scene card to untick "Show the shared picture or video in this
+scene" (`off`; the sound keeps playing), set its opacity (`scene.gop`), or size and place it: click its
+thumbnail, set Size (10 to 300%) and drag it on the preview. Each scene keeps its own size and place
+(`scene.gp`); `gproxy()` in `src/render.js` lets the existing drag and Size code work on it. "Use this size and
+place in all scenes" copies one scene setting to the rest. A scene\u0027s own background pictures are drawn on top
+of it.
+
 ## Browser support
 
 Best in current Chrome or Edge. MP4 export uses `VideoEncoder` and `AudioEncoder`, and animated GIFs use

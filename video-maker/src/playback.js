@@ -1,6 +1,7 @@
 // Playback of the preview and the voice-over.
 import { state } from './state.js';
-import { $, status } from './dom.js';
+import { $, cv, status } from './dom.js';
+import { loadMedia } from './media.js';
 import { draw } from './render.js';
 import { renderScenes } from './scenes-panel.js';
 import { bounds, findPauses, timeScenes } from './script.js';
@@ -8,6 +9,8 @@ import { fmt } from './util.js';
 
 /* ---------- Playback, audio, export ---------- */
 export function stopAudio() {
+  /* The shared video may have sound, so it stops with the voice-over. */
+  if (state.GBG && state.GBG.o.v) state.GBG.o.img.pause();
   if (state.srcNode) {
     try {
       state.srcNode.stop();
@@ -74,9 +77,23 @@ export function showVoice() {
   box.hidden = false;
 }
 
+/* The shared picture/video is the video the voice-over came from. It goes when the voice-over is replaced or removed. */
+export function dropShared() {
+  var g = state.GBG;
+  if (!g) return;
+  if (g.o.v) g.o.img.pause();
+  if (state.MSEL && state.MSEL.o.gx) {
+    state.MSEL = null;
+    cv.style.touchAction = '';
+    cv.style.cursor = '';
+  }
+  state.GBG = null;
+}
+
 function removeVoice() {
   state.playing = false;
   stopAudio();
+  dropShared();
   $('play').textContent = 'Play';
   state.VOICE = null;
   state.VOICEFILE = null;
@@ -139,8 +156,19 @@ export function bindPlayback() {
       state.D = state.VOICE.duration;
       state.TOT = state.D + 1;
       state.pauses = findPauses(state.VOICE);
+      /* A video: its sound is the voice-over and the picture plays behind the card and every scene. */
+      var pg = state.GBG,
+        isv = /^video\//.test(f.type) || /\.(mp4|m4v|mp4v|webm|mov|ogv|mkv)$/i.test(f.name),
+        m = isv ? await loadMedia(f) : null;
+      dropShared();
+      if (m && !m.err && m.v && m.img.videoWidth > 0) state.GBG = { o: m, off: pg ? pg.off : new Set(), op: pg ? pg.op : 30 };
       showVoice();
-      retime('Audio loaded (' + fmt(state.D) + ').');
+      retime(
+        (state.GBG ? 'Video loaded (' : 'Audio loaded (') +
+          fmt(state.D) +
+          ').' +
+          (state.GBG ? ' Its sound is the voice-over and it plays behind every page.' : '')
+      );
     } catch (err) {
       status(
         'Couldn’t read that audio file (' +

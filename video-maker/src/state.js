@@ -22,6 +22,7 @@ export const state = {
   VCUR: [],
   VP: [],
   MSEL: null,
+  GBG: null, // shared picture/GIF/video: { o: media, off: Set of scenes it is hidden in, op: percent, snd, vol }
   mdrag: null,
   PSEL: null,
   PBR: null,

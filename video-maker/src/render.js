@@ -225,11 +225,79 @@ function vidIdle() {
       if (o.v && state.VCUR.indexOf(o.img) < 0 && !o.img.paused) o.img.pause();
     });
   });
+  var g = state.GBG;
+  if (g && g.o && g.o.v && state.VCUR.indexOf(g.o.img) < 0 && !g.o.img.paused) g.o.img.pause();
+}
+
+/* The shared picture, GIF or video (chosen on the Design step) shows in every scene unless it has been switched
+   off in that scene's card. A scene's own backgrounds are drawn on top of it. */
+export function gbgFor(sc) {
+  var g = state.GBG;
+  if (!g || !g.o || g.off.has(sc)) return null;
+  return g;
+}
+
+/* Stands for the opening card / Design step when the video's size and place are set there. That setting
+   (state.GBG.gp, {cx,cy,z}) is the default for every scene; a scene keeps its own (scene.gp) once it is changed there. */
+export const CARDSC = {};
+
+/* This stand-in lets the drag and Size code treat the shared video like a scene background: it has img, v, g and a
+   p that reads and writes scene.gp (or the Design step's default, state.GBG.gp). */
+const GPROX = new WeakMap();
+export function gproxy(sc) {
+  var o = GPROX.get(sc);
+  if (!o) {
+    o = {
+      gx: true,
+      get img() {
+        return state.GBG.o.img;
+      },
+      get v() {
+        return state.GBG.o.v;
+      },
+      get g() {
+        return state.GBG.o.g;
+      },
+      get p() {
+        return sc === CARDSC ? state.GBG.gp : sc.gp || state.GBG.gp;
+      },
+      set p(v) {
+        if (sc === CARDSC) state.GBG.gp = v;
+        else sc.gp = v;
+      },
+    };
+    GPROX.set(sc, o);
+  }
+  return o;
+}
+
+/* Play the shared video at time lt. lt counts from the very start of the video (0:00), so it begins with the
+   opening card and carries on unbroken through every scene. Its sound is the voice-over. */
+function gbgVideo(g, lt) {
+  g.o.img.muted = true; // its sound is the voice-over, played through the audio context
+  vsync(g.o, lt);
+  state.VCUR.push(g.o.img);
+}
+
+/* Drawn outside the scene fade, so it carries on unbroken from one scene to the next. */
+function gbgDraw(g, sc, lt) {
+  ctx.save();
+  if (g.o.g) gifSync(g.o, lt);
+  if (g.o.v) gbgVideo(g, lt);
+  cov(gproxy(sc), null, (sc.gop || g.op || 30) / 100);
+  ctx.restore();
+}
+
+/* The video behind the opening card (and the Design step's preview). */
+function gbgCard(t) {
+  var g = state.GBG;
+  if (g && g.o) gbgDraw(g, CARDSC, t);
 }
 
 function bgDraw(sc, u, d, tt) {
   var im = sc.imgs;
   if (!im || !im.length) {
+    if (gbgFor(sc)) return;
     if (!state.LAY.scene || state.LAY.scene.network !== false) net(tt);
     return;
   }
@@ -260,6 +328,24 @@ function bgDraw(sc, u, d, tt) {
 }
 
 function mediaOutline(s) {
+  if (
+    state.MSEL &&
+    state.MSEL.o.gx &&
+    state.MSEL.s === s &&
+    gbgFor(s) &&
+    !state.playing &&
+    !state.recording &&
+    (state.STEP === 5 || (state.STEP === 3 && s === CARDSC))
+  ) {
+    var gq = mrect(state.MSEL.o);
+    ctx.save();
+    ctx.setLineDash([10, 8]);
+    ctx.strokeStyle = '#2d7bff';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(gq[0], gq[1], gq[2], gq[3]);
+    ctx.restore();
+    return;
+  }
   if (
     !state.MSEL ||
     state.MSEL.s !== s ||
@@ -482,17 +568,23 @@ function draw0(t) {
   ctx.fillStyle = state.LAY.bg;
   ctx.fillRect(0, 0, state.W, state.H);
   if (state.editOn && !state.playing && !state.recording) {
+    gbgCard(t);
     card();
+    mediaOutline(CARDSC);
     editOverlay();
     return;
   }
-  if (!state.SC.length || t < Math.max(S, state.SC[0].t0)) card();
-  else {
+  if (!state.SC.length || t < Math.max(S, state.SC[0].t0)) {
+    gbgCard(t);
+    card();
+  } else {
     var i = 0;
     while (i < state.SC.length - 1 && t >= state.SC[i + 1].t0) i++;
     var s = state.SC[i],
       us = Math.max(s.t0, S),
       ne = state.SC[i + 1] ? state.SC[i + 1].t0 : state.TOT;
+    var gb = gbgFor(s);
+    if (gb) gbgDraw(gb, s, t);
     scene(s, t - us, Math.max(0.5, ne - us), us);
     mediaOutline(s);
     ctx.fillStyle = state.GOLD;

@@ -258,7 +258,9 @@ export function timeScenes() {
             return sp.a + (s.sf[k] || 0) * (sp.b - sp.a);
           })
         : null;
-    start = i === 0 ? 0 : Math.min(state.TOT - 0.6 * (n - i), Math.max(prev + 0.5, start));
+    /* Scene 1 must still be on screen after the opening card, so scene 2 cannot start before the card ends plus a second. */
+    var floor = i === 1 ? Math.max(prev + 0.5, (+$('st').value || 4) + 1) : prev + 0.5;
+    start = i === 0 ? 0 : Math.min(state.TOT - 0.6 * (n - i), Math.max(floor, start));
     s.t0 = start;
     prev = start;
     idx += s.sents.length;
@@ -302,6 +304,10 @@ export function bounds() {
     b.push(best);
   }
   b.push(state.TOT);
+  /* Scene 1 must still be on screen after the opening card: scene 2 starts at least a second after the card ends. */
+  for (var k = 1; k < n; k++)
+    b[k] = Math.max(b[k], k === 1 ? Math.max(b[0] + 0.5, (+$('st').value || 4) + 1) : b[k - 1] + 0.5);
+  for (var m = n - 1; m >= 1; m--) b[m] = Math.min(b[m], state.TOT - 0.5 * (n - m));
   state.SC.forEach(function (s, i) {
     s.t0 = b[i];
     s.t1 = b[i + 1];

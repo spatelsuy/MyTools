@@ -89,7 +89,7 @@ function renderTexts() {
       }
     });
     if (!els.length)
-      box.appendChild(mk('p', 'The card is empty. Use + Text, + Shape or + Image below.'));
+      box.appendChild(mk('p', 'The card is empty. Use Text, Shape or Image on the left to add to it.'));
   }
   Array.prototype.forEach.call(box.children, function (r) {
     var i = r.getAttribute('data-i');

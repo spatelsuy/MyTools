@@ -5,7 +5,7 @@ import { $, cv, mk, status } from './dom.js';
 import { initImgs, renderProps } from './layout-editor.js';
 import { stopAudio } from './playback.js';
 import { draw } from './render.js';
-import { revealT, setPsel } from './scenes-panel.js';
+import { renderScenes, revealT, setPsel } from './scenes-panel.js';
 import { build } from './script.js';
 import { renderTheme, setEdit } from './toolbar.js';
 
@@ -103,6 +103,51 @@ export function setSize(w, h) {
   draw(state.tpos);
 }
 
+/* ---------- Step 1: choosing the video size ---------- */
+var sizeKey = '1280x720';
+
+function markSize(key) {
+  sizeKey = key;
+  Array.prototype.forEach.call(document.querySelectorAll('#sizecards [data-size]'), function (b) {
+    var on = b.getAttribute('data-size') === key;
+    b.classList.toggle('sel', on);
+    if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', on);
+  });
+}
+
+/* Make the chosen card match the size already in use (after loading a project or coming back). On a first visit nothing has been chosen yet, so keep the default. */
+function showChosenSize() {
+  var k = state.W + 'x' + state.H,
+    known = ['1280x720', '1080x1920', '1080x1080'].indexOf(k) >= 0;
+  if (state.MAXS > 1 && state.LAY && state.LAY.size) {
+    if (!known) {
+      $('ow').value = state.W;
+      $('oh').value = state.H;
+    }
+    markSize(known ? k : 'custom');
+  } else markSize(sizeKey);
+}
+
+/* Apply the chosen size. Returns false (and says why) when the custom size is not allowed. */
+function applyChosenSize() {
+  var w, h;
+  if (sizeKey === 'custom') {
+    w = Math.round(+$('ow').value / 2) * 2;
+    h = Math.round(+$('oh').value / 2) * 2;
+    if (!(w >= 320 && w <= 2560 && h >= 320 && h <= 2560)) {
+      status('Use a width and height between 320 and 2560 pixels.');
+      return false;
+    }
+    status(Math.max(w, h) > 1920 ? 'Large sizes export more slowly and need more memory.' : '');
+  } else {
+    var p = sizeKey.split('x');
+    w = +p[0];
+    h = +p[1];
+  }
+  if (w !== state.W || h !== state.H || !state.LAY.size) setSize(w, h);
+  return true;
+}
+
 const STEPN = ['Size', 'Layout', 'Design', 'Script and voice', 'Scenes', 'Export'];
 
 function renderSteps() {
@@ -110,7 +155,9 @@ function renderSteps() {
   b.textContent = '';
   if (state.STEP === 0) return;
   STEPN.forEach(function (n, i) {
-    var t = mk('button', i + 1 + '. ' + n, 'pill' + (i + 1 === state.STEP ? ' on' : ''));
+    var t = mk('button', '', 'pill' + (i + 1 === state.STEP ? ' on' : i + 1 < state.STEP ? ' dn' : ''));
+    t.appendChild(mk('span', i + 1 < state.STEP ? '✓' : String(i + 1), 'n'));
+    t.appendChild(document.createTextNode(n));
     t.disabled = i + 1 > state.MAXS;
     t.onclick = function () {
       go(i + 1);
@@ -129,12 +176,16 @@ export function go(n) {
   $('play').textContent = 'Play';
   for (var i = 0; i <= 6; i++) $('s' + i).classList.toggle('on', i === state.STEP);
   $('work').style.display = state.STEP >= 3 ? 'grid' : 'none';
+  $('work').classList.toggle('design', state.STEP === 3);
   $('nav').style.display = state.STEP >= 1 ? 'flex' : 'none';
   $('next').style.display = $('nexttop').style.display =
-    state.STEP >= 3 && state.STEP < 6 ? '' : 'none';
+    state.STEP === 1 || (state.STEP >= 3 && state.STEP < 6) ? '' : 'none';
+  if (state.STEP === 1) showChosenSize();
+  if (state.STEP === 2) sizeLayoutFrames();
   $('stepn').textContent = state.STEP ? 'Step ' + state.STEP + ' of 6' : '';
   if (state.STEP >= 5 && !state.SC.length) build();
   state.tpos = state.STEP === 5 ? (state.SC.length ? revealT(0) : (+$('st').value || 4) + 0.1) : 0;
+  renderScenes();
   setEdit(state.STEP === 3);
   renderSteps();
   window.scrollTo(0, 0);
@@ -179,6 +230,38 @@ function startLayout(l, hint, id) {
   go(3);
 }
 
+/* Small wireframes for the layout cards: [x, y, width, height, kind] in percent. w = text, g = gold accent, p = panel. */
+var WIRES = {
+  'ai-knowledge-term': [[8, 10, 34, 80, 'p'], [48, 12, 44, 8, 'g'], [48, 26, 44, 12, 'w'], [48, 44, 36, 5, 'w'], [48, 58, 44, 32, 'p']],
+  'lesson-intro': [[10, 14, 50, 6, 'g'], [10, 28, 80, 12, 'w'], [10, 46, 60, 5, 'w'], [10, 62, 80, 28, 'p']],
+  'learning-objectives': [[10, 12, 60, 10, 'w'], [10, 34, 80, 14, 'p'], [10, 54, 80, 14, 'p'], [10, 74, 80, 14, 'p']],
+  'concept-explainer': [[10, 12, 60, 10, 'w'], [10, 32, 38, 56, 'p'], [52, 32, 38, 56, 'p']],
+  'quick-quiz': [[10, 12, 80, 12, 'w'], [10, 32, 80, 9, 'p'], [10, 46, 80, 9, 'p'], [10, 60, 80, 9, 'p'], [10, 74, 80, 9, 'p']],
+  'step-by-step': [[10, 12, 60, 10, 'w'], [10, 32, 12, 12, 'g'], [28, 34, 60, 8, 'w'], [10, 52, 12, 12, 'g'], [28, 54, 60, 8, 'w'], [10, 72, 12, 12, 'g'], [28, 74, 60, 8, 'w']],
+};
+var WIRE_DEFAULT = [[10, 14, 60, 10, 'w'], [10, 34, 80, 50, 'p']];
+
+function layoutFrame(id) {
+  var f = mk('span', '', 'size-frame'),
+    i = mk('i', ''),
+    html = '';
+  (WIRES[id] || WIRE_DEFAULT).forEach(function (b) {
+    html +=
+      '<b class="' + b[4] + '" style="left:' + b[0] + '%;top:' + b[1] + '%;width:' + b[2] + '%;height:' + b[3] + '%"></b>';
+  });
+  i.innerHTML = html;
+  f.appendChild(i);
+  return f;
+}
+
+/* Draw the previews in the shape of the size chosen on step 1. */
+function sizeLayoutFrames() {
+  var a = state.W / state.H,
+    box = $('lcards');
+  box.style.setProperty('--fw', Math.round(a >= 1 ? 120 : 106 * a) + 'px');
+  box.style.setProperty('--fh', Math.round(a >= 1 ? 120 / a : 106) + 'px');
+}
+
 /* Build one card per ready-made layout, in the order listed in layouts/index.json. */
 function loadLayoutCards() {
   fetch(new URL('../layouts/index.json', import.meta.url))
@@ -191,10 +274,12 @@ function loadLayoutCards() {
       var box = $('lcards'),
         first = $('lblank');
       list.forEach(function (it) {
-        var b = mk('button', '', 'opt');
+        var b = mk('button', '', 'size-card');
+        b.type = 'button';
         b.id = 'l-' + it.id;
+        b.appendChild(layoutFrame(it.id));
         b.appendChild(mk('strong', it.name));
-        b.appendChild(mk('span', it.description));
+        b.appendChild(mk('span', it.description, 'size-spec'));
         b.onclick = function () {
           getLayout(it.id)
             .then(function (l) {
@@ -213,24 +298,17 @@ export function bindWizard() {
   $('start').onclick = function () {
     go(1);
   };
-  Array.prototype.forEach.call(document.querySelectorAll('[data-size]'), function (b) {
+  /* Step 1: choose a size card, then Next. The custom card reads its width and height boxes. */
+  Array.prototype.forEach.call(document.querySelectorAll('#sizecards [data-size]'), function (b) {
     b.onclick = function () {
-      var p = b.getAttribute('data-size').split('x');
-      setSize(+p[0], +p[1]);
-      go(2);
+      markSize(b.getAttribute('data-size'));
     };
   });
-  $('oset').onclick = function () {
-    var w = Math.round(+$('ow').value / 2) * 2,
-      h = Math.round(+$('oh').value / 2) * 2;
-    if (!(w >= 320 && w <= 2560 && h >= 320 && h <= 2560)) {
-      status('Use a width and height between 320 and 2560 pixels.');
-      return;
-    }
-    if (Math.max(w, h) > 1920) status('Large sizes export more slowly and need more memory.');
-    setSize(w, h);
-    go(2);
-  };
+  [$('ow'), $('oh')].forEach(function (i) {
+    i.onfocus = i.oninput = function () {
+      markSize('custom');
+    };
+  });
   loadLayoutCards();
   $('lblank').onclick = function () {
     getLayout('blank')
@@ -243,6 +321,7 @@ export function bindWizard() {
     go(state.STEP - 1);
   };
   $('next').onclick = $('nexttop').onclick = function () {
+    if (state.STEP === 1 && !applyChosenSize()) return;
     go(state.STEP + 1);
   };
 }

@@ -1,7 +1,7 @@
 // Recording a voice-over from the microphone.
 import { state } from './state.js';
 import { $, status } from './dom.js';
-import { stopAudio, useVoice } from './playback.js';
+import { dropShared, stopAudio, useVoice } from './playback.js';
 import { fmt } from './util.js';
 
 /** Attach the event handlers for this part of the page. Called once from main.js. */
@@ -60,6 +60,7 @@ export function bindRecorder() {
         state.AC = state.AC || new (window.AudioContext || window.webkitAudioContext)();
         var buf = await state.AC.decodeAudioData(await blob.arrayBuffer());
         state.VOICEFILE = blob;
+        dropShared();
         useVoice(
           buf,
           'Recording added (' + fmt(buf.duration) + ').'

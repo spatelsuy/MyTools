@@ -3,7 +3,7 @@ import { state } from './state.js';
 import { handles } from './card-render.js';
 import { cv } from './dom.js';
 import { renderProps } from './layout-editor.js';
-import { draw, mrect } from './render.js';
+import { CARDSC, draw, mrect } from './render.js';
 import { normDeg, pbGet, pbHit, renderScenes, setPsel } from './scenes-panel.js';
 
 function pt(ev) {
@@ -176,7 +176,9 @@ export function bindCanvasInput() {
     });
   });
   cv.addEventListener('pointerdown', function (ev) {
-    if (state.STEP !== 5 || !state.MSEL || state.playing || state.recording || state.editOn) return;
+    var onCard = state.MSEL && state.MSEL.s === CARDSC && state.STEP === 3;
+    if (!state.MSEL || state.playing || state.recording || state.drag) return;
+    if (onCard ? !state.editOn : state.STEP !== 5 || state.editOn) return;
     var q = pt(ev),
       r = mrect(state.MSEL.o);
     if (q[0] < r[0] || q[0] > r[0] + r[2] || q[1] < r[1] || q[1] > r[1] + r[3]) return;

@@ -80,6 +80,8 @@ async function saveProject() {
         num: s.num,
         op: s.op || 30,
         pb: s.pb,
+        gp: s.gp,
+        gop: s.gop,
         imgs: imgs,
       });
     }
@@ -91,6 +93,18 @@ async function saveProject() {
         duration: state.VOICE.duration,
         data: await toDataURL(state.VOICEFILE),
       };
+    /* The shared video is the voice-over file itself, so only its settings are saved here. */
+    var gbg = null,
+      G = state.GBG;
+    if (G && G.o && audio)
+      gbg = {
+        off: state.SC.reduce(function (a, s, n) {
+          if (G.off.has(s)) a.push(n);
+          return a;
+        }, []),
+        op: G.op || 30,
+        gp: G.gp,
+      };
     var proj = {
       format: PROJ,
       version: 1,
@@ -100,6 +114,7 @@ async function saveProject() {
       script: { heading: $('hd').value, text: $('scr').value },
       settings: { cardSeconds: +$('st').value || 4, sceneUnderline: $('stl').checked },
       audio: audio,
+      gbg: gbg,
       scenes: scenes,
     };
     var name =
@@ -165,15 +180,36 @@ async function loadProject(j) {
             return p ? { x: +p.x || 0, y: +p.y || 0, r: +p.r || 0 } : null;
           })
         : undefined,
+      gp: s.gp && +s.gp.z > 0 ? { cx: +s.gp.cx || 0.5, cy: +s.gp.cy || 0.5, z: +s.gp.z } : undefined,
+      gop: +s.gop > 0 ? +s.gop : undefined,
       imgs: imgs,
     });
   }
-  var buf = null,
+  var gb = null,
+    buf = null,
     af = null;
   if (j.audio && j.audio.data) {
     state.AC = state.AC || new (window.AudioContext || window.webkitAudioContext)();
     af = await fromDataURL(j.audio.data, j.audio.name || 'voice-over', j.audio.type);
     buf = await state.AC.decodeAudioData(await af.arrayBuffer());
+    /* A video voice-over: the picture plays behind the card and the scenes. */
+    if (j.gbg && /^video\//.test(af.type || '')) {
+      var go0 = await loadMedia(af);
+      if (go0.err) skipped++;
+      else
+        gb = {
+          o: go0,
+          off: new Set(
+            (Array.isArray(j.gbg.off) ? j.gbg.off : [])
+              .map(function (n) {
+                return scs[n];
+              })
+              .filter(Boolean)
+          ),
+          op: +j.gbg.op || 30,
+          gp: j.gbg.gp && +j.gbg.gp.z > 0 ? { cx: +j.gbg.gp.cx || 0.5, cy: +j.gbg.gp.cy || 0.5, z: +j.gbg.gp.z } : undefined,
+        };
+    }
   }
   state.playing = false;
   stopAudio();
@@ -209,6 +245,7 @@ async function loadProject(j) {
     state.pauses = [];
   }
   state.SC = scs;
+  state.GBG = gb;
   showVoice();
   renderScenes();
   $('dhint').hidden = true;
@@ -256,4 +293,8 @@ export function bindProject() {
     ev.target.value = '';
   };
   $('saveproj').onclick = saveProject;
+  /* "Load saved project" on the welcome page opens the same file chooser as step 2. */
+  $('loadproj').onclick = function () {
+    $('lfile').click();
+  };
 }

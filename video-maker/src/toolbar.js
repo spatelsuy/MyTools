@@ -9,8 +9,10 @@ import { draw } from './render.js';
 
 export function renderTheme() {
   var pg = $('pgc'),
+    pf = $('pgf'),
     sf = $('scf');
   pg.textContent = '';
+  pf.textContent = '';
   sf.textContent = '';
   function inline(l) {
     l.style.flexDirection = 'row';
@@ -22,22 +24,20 @@ export function renderTheme() {
       s.style.padding = '4px 6px';
     });
   }
-  var pl = mk('label', 'Change color', 'f'),
+  var pl = mk('label', 'Bg', 'railbtn'),
     pc = document.createElement('input');
   pc.type = 'color';
   pc.value = state.LAY.bg;
-  pc.style.width = '32px';
-  pc.style.height = '24px';
-  pc.style.padding = '0';
+  pc.title = 'Change the page colour';
+  pc.setAttribute('aria-label', 'Page colour');
   pc.oninput = function () {
     state.LAY.bg = pc.value;
     applyTheme();
     draw(state.tpos);
   };
   pl.appendChild(pc);
-  inline(pl);
   pg.appendChild(pl);
-  var fl = mk('label', 'Change font', 'f'),
+  var fl = mk('label', 'Font', 'f'),
     fs = fontSelect(),
     fl2 = mk('label', 'Change font', 'f'),
     fs2 = fontSelect();
@@ -52,8 +52,7 @@ export function renderTheme() {
     };
   });
   fl.appendChild(fs);
-  inline(fl);
-  pg.appendChild(fl);
+  pf.appendChild(fl);
   fl2.appendChild(fs2);
   inline(fl2);
   sf.appendChild(fl2);
@@ -79,7 +78,7 @@ function fontSelect() {
 export function buildToolbar() {
   var tb = $('tb'),
     sv = [$('sv1'), $('sv2')],
-    add = mk('button', '+ Text');
+    add = mk('button', 'Text');
   add.onclick = function () {
     var t = TX('Your text', 140, 800, 800, 100, 56, 'navy');
     t.name = 'Text';
@@ -95,13 +94,13 @@ export function buildToolbar() {
   };
   [
     [
-      '+ Shape',
+      'Shape',
       function () {
         addEl(RC(240, 900, 600, 200, 'gold', 30));
       },
     ],
     [
-      '+ Image',
+      'Image',
       function () {
         fa.click();
       },
