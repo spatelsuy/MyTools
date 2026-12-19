@@ -180,15 +180,4 @@ export function bindPlayback() {
   $('vdel').onclick = function () {
     if (window.confirm('Remove the voice-over? A recording cannot be brought back.')) removeVoice();
   };
-  $('retime').onclick = function () {
-    if (!state.VOICE) {
-      status('Add a voice-over first (upload a file or record your voice).');
-      return;
-    }
-    if (!state.SC.length) {
-      status('There are no scenes yet. Add a script and choose Rebuild scenes from script.');
-      return;
-    }
-    retime('');
-  };
 }

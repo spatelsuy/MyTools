@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lip-Sync Avatar Studio — SPBasic Tools</title>
+<meta name="description" content="Make smiling cartoon avatars talk from your audio. Natural blinking, head movement, transparent PNG, GIF and video. Runs in your browser; your audio is never uploaded.">
+
+<!-- Favicons & App Icons -->
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon-32x32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="../favicon-16x16.png" type="image/png" sizes="16x16">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="../header.js"></script>
+</head>
+<body>
+<site-header root="../" active="tools"></site-header>
+<main>
+<h1>Lip-Sync Avatar Studio</h1>
+<p style="grid-column:1/-1;margin:-12px 0 0;font-size:14px;color:var(--mute)">Everything runs in your browser. Your audio is never uploaded.</p>
+<div class="panel">
+  <canvas id="stage" width="288" height="288"></canvas>
+  <div class="row" style="margin:14px 0 0">
+    <button class="b" id="play" disabled>Play</button>
+    <button class="b alt" id="demoBtn">Test Talking</button>
+  </div>
+</div>
+<div class="panel">
+  <h2>Pick an avatar</h2>
+  <div class="row" id="avs"></div>
+  <p style="font-size:13px;color:var(--mute);margin:-4px 0 16px">Choose a cartoon presenter, load your audio, and preview the mouth movement. All eight smiling characters blink naturally and their mouths follow vowel and consonant shapes in your audio.</p>
+
+  <h2>Background</h2>
+  <div class="row">
+    <button class="b alt" id="bgT" aria-pressed="true">Transparent</button>
+    <label class="c">Any colour<input type="color" id="bgC" value="#ffffff" aria-label="Background colour"></label>
+    <button class="sw" data-c="#ffffff" aria-label="White"></button><button class="sw" data-c="#dbeafe" aria-label="Light blue"></button>
+    <button class="sw" data-c="#fde68a" aria-label="Yellow"></button><button class="sw" data-c="#fbcfe8" aria-label="Pink"></button>
+    <button class="sw" data-c="#00b140" aria-label="Green screen"></button><button class="sw" data-c="#1f2937" aria-label="Dark"></button>
+  </div>
+  <p style="font-size:13px;color:var(--mute);margin:-8px 0 16px">The checkerboard means transparent. PNG, GIF and the transparent player keep the transparency in any browser.</p>
+
+  <h2>Your audio</h2>
+  <div class="row"><label class="file">Choose audio file<input type="file" id="file" accept="audio/*"></label></div>
+
+  <h2>Export</h2>
+  <div class="row">
+    <button class="b" id="gif" disabled>Download GIF (silent)</button>
+    <button class="b alt" id="png">Download PNG (current frame)</button>
+    <button class="b" id="pl" disabled>Download transparent player (any browser)</button>
+    <button class="b alt" id="vid" disabled>Download video with sound</button>
+  </div>
+  <div id="msg" role="status">Choose a cartoon avatar, test the demo, or load an audio file.</div>
+  <video id="vprev" controls playsinline style="display:none;width:100%;max-width:288px;border-radius:14px;margin-top:12px"></video>
+</div>
+</main><script src="js/avatars.js"></script>
+<script src="js/gif.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

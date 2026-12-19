@@ -93,26 +93,16 @@ export function drawEl(e) {
       );
     }
   } else {
-    var str = fillT(e.text || ''),
-      size = e.size || 40,
-      wt = e.weight || 'bold',
-      lh = 1.25,
-      L;
+    if (state.TEDIT === e) return; // being typed into on the card: the text field shows it instead
+    var lt = layoutText(e),
+      size = lt.size,
+      L = lt.lines,
+      lh = 1.25;
     ctx.save();
     ctx.fillStyle = rc(e.color);
     ctx.textBaseline = 'middle';
     ctx.textAlign = e.align || 'center';
-    for (;;) {
-      ctx.font = wt + ' ' + size + 'px ' + state.FONT;
-      L = wrapN(str, e.w);
-      var ok =
-        L.length * size * lh <= e.h &&
-        L.every(function (l) {
-          return ctx.measureText(l).width <= e.w + 1;
-        });
-      if (!e.fit || ok || size <= 16) break;
-      size -= 2;
-    }
+    ctx.font = (e.weight || 'bold') + ' ' + size + 'px ' + state.FONT;
     var tot = L.length * size * lh,
       x = e.align === 'left' ? e.x : e.align === 'right' ? e.x + e.w : e.x + e.w / 2;
     L.forEach(function (l, k) {
@@ -120,6 +110,29 @@ export function drawEl(e) {
     });
     ctx.restore();
   }
+}
+
+/* The font size (after shrink-to-fit) and the wrapped lines a text item is drawn with. */
+export function layoutText(e) {
+  var str = fillT(e.text || ''),
+    size = e.size || 40,
+    wt = e.weight || 'bold',
+    lh = 1.25,
+    L;
+  ctx.save();
+  for (;;) {
+    ctx.font = wt + ' ' + size + 'px ' + state.FONT;
+    L = wrapN(str, e.w);
+    var ok =
+      L.length * size * lh <= e.h &&
+      L.every(function (l) {
+        return ctx.measureText(l).width <= e.w + 1;
+      });
+    if (!e.fit || ok || size <= 16) break;
+    size -= 2;
+  }
+  ctx.restore();
+  return { size: size, lines: L };
 }
 
 export function handles(e) {

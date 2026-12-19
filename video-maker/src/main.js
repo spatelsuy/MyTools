@@ -10,6 +10,7 @@ import { bindProject } from './project.js';
 import { bindRecorder } from './recorder.js';
 import { draw } from './render.js';
 import { build } from './script.js';
+import { bindTextEdit } from './text-edit.js';
 import { buildToolbar, renderTheme } from './toolbar.js';
 import { bindWizard, go } from './wizard.js';
 
@@ -17,6 +18,7 @@ function init() {
   bindPlayback();
   bindRecorder();
   bindCanvasInput();
+  bindTextEdit();
   state.LAY = {
     bg: '#ffffff',
     size: [1080, 1920],

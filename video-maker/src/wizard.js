@@ -7,6 +7,7 @@ import { stopAudio } from './playback.js';
 import { draw } from './render.js';
 import { renderScenes, revealT, setPsel } from './scenes-panel.js';
 import { build } from './script.js';
+import { endTextEdit } from './text-edit.js';
 import { renderTheme, setEdit } from './toolbar.js';
 
 /* ---------- Sizes, layouts and the guided steps ---------- */
@@ -167,6 +168,7 @@ function renderSteps() {
 }
 
 export function go(n) {
+  endTextEdit();
   state.MSEL = null;
   setPsel(null);
   state.STEP = Math.max(0, Math.min(6, n));

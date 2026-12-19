@@ -41,8 +41,8 @@ that owns it. Do not add global variables.
 ## Timing scenes to the voice-over
 
 `src/timing.js` (no browser calls) and `timeScenes()` in `src/script.js`. It runs when audio is
-uploaded, when a recording stops, when scenes are rebuilt with audio present, and from the
-**Re-time scenes from the audio** button. The status line says which method was used.
+uploaded, when a recording stops, and when scenes are rebuilt with audio present (the single
+**Rebuild scenes** button). The status line says which method was used.
 
 1. **Sentence matching.** `findPauses()` lists the gaps of 0.3 s or more in the audio. Each sentence
    (and the title line, tried with and without) gets an expected length: its syllables divided by the

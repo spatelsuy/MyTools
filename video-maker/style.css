@@ -73,9 +73,24 @@ main {
   }
 }
 .stage {
+  position: relative;
   background: var(--stage);
   border-radius: var(--radius);
   overflow: hidden;
+}
+/* Design step: the field you type into, laid over the text item on the card */
+.cardtext {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 2px solid #2d7bff;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  caret-color: #2d7bff;
 }
 canvas {
   display: block;
@@ -536,6 +551,95 @@ input[type='file'] {
   font-size: 14px;
   color: var(--muted);
 }
+
+/* Step 4: Script and voice-over, grouped into three clear sections */
+.grp {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.grp h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 16px;
+}
+.grp h3 .num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+}
+.grp h3 .opt {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.grp h4 {
+  margin: 0;
+  font-size: 14px;
+}
+.grp .hint {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  opacity: 0.8;
+}
+.vopts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+.vopt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.vcur {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.vcur[hidden] {
+  display: none;
+}
+.vname {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.vcur audio {
+  flex: 1;
+  min-width: 220px;
+}
+.vbuild {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+.vbuild label.f {
+  width: 180px;
+}
 /* Step 2: layout cards reuse the size cards. The preview takes the shape of the chosen size. */
 .lay-cards .size-frame i {
   position: relative;
@@ -670,6 +774,20 @@ input[type='file'] {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.textsbox {
+  padding-top: 4px;
+}
+.textsbox summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 4px 0;
+}
+.textsbox[open] summary {
+  margin-bottom: 10px;
+}
+
 .savebox {
   display: flex;
   flex-direction: column;
@@ -896,6 +1014,18 @@ input[type='file'] {
   }
 }
 @media (max-width: 560px) {
+  .intro {
+    padding: 8px 0 0;
+  }
+  .stepbar {
+    margin-bottom: 12px;
+  }
+  .welcome {
+    padding-top: 0;
+  }
+  .hero {
+    padding-top: 0;
+  }
   .how-steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -6,6 +6,11 @@ import { renderProps } from './layout-editor.js';
 import { CARDSC, draw, mrect } from './render.js';
 import { normDeg, pbGet, pbHit, renderScenes, setPsel } from './scenes-panel.js';
 
+/* Keep an item of this size inside 0..limit. An item larger than the card is centred instead. */
+function inside(pos, size, limit) {
+  return size >= limit ? (limit - size) / 2 : Math.max(0, Math.min(limit - size, pos));
+}
+
 function pt(ev) {
   var r = cv.getBoundingClientRect();
   return [((ev.clientX - r.left) * state.W) / r.width, ((ev.clientY - r.top) * state.H) / r.height];
@@ -75,8 +80,8 @@ export function bindCanvasInput() {
       e = state.drag.e,
       o = state.drag.o;
     if (state.drag.m === 'mv') {
-      e.x = Math.round(o.x + dx);
-      e.y = Math.round(o.y + dy);
+      e.x = Math.round(inside(o.x + dx, e.w, state.W));
+      e.y = Math.round(inside(o.y + dy, e.h, state.H));
       state.GUIDE = false;
       if (Math.abs(e.x + e.w / 2 - state.W / 2) < 14) {
         e.x = Math.round(state.W / 2 - e.w / 2);
@@ -98,6 +103,17 @@ export function bindCanvasInput() {
         nh = Math.max(10, o.h - dy);
         ny = o.y + o.h - nh;
       }
+      /* Resizing cannot push an edge past the card. */
+      if (nx < 0) {
+        nw += nx;
+        nx = 0;
+      }
+      if (ny < 0) {
+        nh += ny;
+        ny = 0;
+      }
+      nw = Math.min(nw, state.W - nx);
+      nh = Math.min(nh, state.H - ny);
       e.x = Math.round(nx);
       e.y = Math.round(ny);
       e.w = Math.round(nw);
@@ -219,8 +235,9 @@ export function bindCanvasInput() {
       ];
     if (!m) return;
     ev.preventDefault();
-    state.LAY.els[state.SEL].x += m[0];
-    state.LAY.els[state.SEL].y += m[1];
+    var ke = state.LAY.els[state.SEL];
+    ke.x = Math.round(inside(ke.x + m[0], ke.w, state.W));
+    ke.y = Math.round(inside(ke.y + m[1], ke.h, state.H));
     draw(state.tpos);
   });
 }

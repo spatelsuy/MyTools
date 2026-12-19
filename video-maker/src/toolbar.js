@@ -6,6 +6,7 @@ import { dlFile } from './download.js';
 import { saveCardImage } from './export.js';
 import { addEl, addImg } from './layout-editor.js';
 import { draw } from './render.js';
+import { startTextEdit } from './text-edit.js';
 
 export function renderTheme() {
   var pg = $('pgc'),
@@ -80,9 +81,13 @@ export function buildToolbar() {
     sv = [$('sv1'), $('sv2')],
     add = mk('button', 'Text');
   add.onclick = function () {
-    var t = TX('Your text', 140, 800, 800, 100, 56, 'navy');
+    /* Centre it on the card, whatever the video size. */
+    var tw = Math.round(state.W * 0.74),
+      th = Math.round(Math.min(state.H * 0.14, 140)),
+      t = TX('Your text', Math.round((state.W - tw) / 2), Math.round((state.H - th) / 2), tw, th, 56, 'navy');
     t.name = 'Text';
     addEl(t);
+    startTextEdit(t);
   };
   tb.appendChild(add);
   var fa = document.createElement('input');
@@ -96,7 +101,12 @@ export function buildToolbar() {
     [
       'Shape',
       function () {
-        addEl(RC(240, 900, 600, 200, 'gold', 30));
+        /* Centre it on the card, whatever the video size. */
+        var sw = Math.round(Math.min(state.W * 0.5, state.H * 0.5)),
+          sh = Math.round(sw / 3);
+        addEl(
+          RC(Math.round((state.W - sw) / 2), Math.round((state.H - sh) / 2), sw, sh, 'gold', 30)
+        );
       },
     ],
     [

@@ -35,6 +35,7 @@ export const state = {
   LAY: undefined,
   SEL: -1,
   editOn: false,
+  TEDIT: null, // the text item being typed into on the card (Design step), or null
   drag: null,
   GUIDE: false,
   lastEls: null,

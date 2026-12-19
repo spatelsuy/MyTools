@@ -18,17 +18,27 @@ export function addEl(e) {
 export function addImg(f, e) {
   var rd = new FileReader();
   rd.onload = function () {
-    var el = e || { t: 'image', x: 300, y: 700, w: 480, h: 480 };
+    var el = e || { t: 'image', x: 0, y: 0, w: 480, h: 480 };
     el.src = rd.result;
     el._img = new Image();
     el._img.onload = function () {
-      draw(state.tpos);
+      if (!e) {
+        /* A new image fits inside half the card, keeps its shape and sits in the middle. */
+        var k = Math.min(
+          (state.W * 0.5) / el._img.width,
+          (state.H * 0.5) / el._img.height
+        );
+        el.w = Math.max(20, Math.round(el._img.width * k));
+        el.h = Math.max(10, Math.round(el._img.height * k));
+        el.x = Math.round((state.W - el.w) / 2);
+        el.y = Math.round((state.H - el.h) / 2);
+        addEl(el);
+      } else {
+        draw(state.tpos);
+      }
     };
     el._img.src = rd.result;
-    if (e) {
-      renderProps();
-      draw(state.tpos);
-    } else addEl(el);
+    if (e) renderProps();
   };
   rd.readAsDataURL(f);
 }
