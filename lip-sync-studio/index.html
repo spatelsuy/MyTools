@@ -24,44 +24,92 @@
 <h1>Lip-Sync Avatar Studio</h1>
 <p style="grid-column:1/-1;margin:-12px 0 0;font-size:14px;color:var(--mute)">Everything runs in your browser. Your audio is never uploaded.</p>
 <div class="panel">
-  <canvas id="stage" width="288" height="288"></canvas>
-  <div class="row" style="margin:14px 0 0">
+  <div class="stages">
+    <figure><canvas id="stage" width="288" height="288"></canvas>
+      <!-- Lip-sync method (compare): un-comment this caption, the second preview below and the "Lip-sync method" buttons further down to bring the switch back.
+      <figcaption id="cap1" hidden></figcaption>
+      -->
+    </figure>
+    <!-- Lip-sync method (compare): second preview used by "Compare side by side"
+    <figure id="fig2" hidden><canvas id="stage2" width="288" height="288"></canvas><figcaption id="cap2"></figcaption></figure>
+    -->
+  </div>
+  <div class="seg" style="margin-top:14px">
     <button class="b" id="play" disabled>Play</button>
     <button class="b alt" id="demoBtn">Test Talking</button>
   </div>
+  <div class="ctl" role="group" aria-label="Photo size">
+    <span class="cl">Photo size</span>
+    <div class="seg">
+      <button class="b alt" id="fr_close" aria-pressed="true">Close-up</button>
+      <button class="b alt" id="fr_medium" aria-pressed="false">Upper body</button>
+      <button class="b alt" id="fr_full" aria-pressed="false">Full</button>
+    </div>
+  </div>
+  <!-- Lip-sync method: switch between the original and the new (LPC) method, or compare both side by side.
+       The page uses the new (LPC) method by default. Un-comment this block together with the two commented
+       blocks in the preview above to show the controls again (the script in js/app.js detects them).
+  <div class="ctl" role="group" aria-label="Lip-sync method">
+    <span class="cl">Lip-sync method</span>
+    <div class="seg">
+      <button class="b alt" id="engA" aria-pressed="false">Original</button>
+      <button class="b alt" id="engB" aria-pressed="true">New (LPC)</button>
+    </div>
+    <div class="seg">
+      <button class="b alt" id="cmp" aria-pressed="false">Compare side by side</button>
+    </div>
+    <p class="note">Switch while your audio plays, or compare both at once. Test Talking uses a fixed pattern, so it looks the same in both.</p>
+  </div>
+  -->
 </div>
 <div class="panel">
   <h2>Pick an avatar</h2>
   <div class="row" id="avs"></div>
-  <p style="font-size:13px;color:var(--mute);margin:-4px 0 16px">Choose a cartoon presenter, load your audio, and preview the mouth movement. All eight smiling characters blink naturally and their mouths follow vowel and consonant shapes in your audio.</p>
+  <p style="font-size:13px;color:var(--mute);margin:-4px 0 16px">Pick a presenter, load your audio and press Play to preview the lip-sync, or use Test Talking to see every mouth shape without audio. All the characters blink naturally, and their mouths follow the vowels and consonants in your speech.</p>
 
   <h2>Background</h2>
   <div class="row">
     <button class="b alt" id="bgT" aria-pressed="true">Transparent</button>
-    <label class="c">Any colour<input type="color" id="bgC" value="#ffffff" aria-label="Background colour"></label>
+    <label class="c"><input type="color" id="bgC" value="#ffffff" aria-label="Background colour"></label>
     <button class="sw" data-c="#ffffff" aria-label="White"></button><button class="sw" data-c="#dbeafe" aria-label="Light blue"></button>
     <button class="sw" data-c="#fde68a" aria-label="Yellow"></button><button class="sw" data-c="#fbcfe8" aria-label="Pink"></button>
     <button class="sw" data-c="#00b140" aria-label="Green screen"></button><button class="sw" data-c="#1f2937" aria-label="Dark"></button>
   </div>
-  <p style="font-size:13px;color:var(--mute);margin:-8px 0 16px">The checkerboard means transparent. PNG, GIF and the transparent player keep the transparency in any browser.</p>
+  <p style="font-size:13px;color:var(--mute);margin:-8px 0 16px">The checkerboard means transparent. PNG, GIF and the transparent player keep the transparency in any browser. A video keeps it only in Chrome and Edge.</p>
 
   <h2>Your audio</h2>
-  <div class="row"><label class="file">Choose audio file<input type="file" id="file" accept="audio/*"></label></div>
+  <div class="row">
+    <label class="file">Choose audio file<input type="file" id="file" accept="audio/*"></label> OR 
+    <button class="b alt" id="rec" type="button">Record from microphone</button>
+    <span id="rect" aria-live="polite"></span>
+    <button class="b alt" id="saverec" type="button" hidden>Save recording</button>
+  </div>
+  <p class="note" style="margin:-6px 0 16px">Recording: the avatar follows your voice live. Nothing is uploaded.</p>
 
   <h2>Export</h2>
   <div class="row">
     <button class="b" id="gif" disabled>Download GIF (silent)</button>
     <button class="b alt" id="png">Download PNG (current frame)</button>
-    <button class="b" id="pl" disabled>Download transparent player (any browser)</button>
+    <button class="b" id="pl" disabled>Download transparent player (HTML, any browser)</button>
     <button class="b alt" id="vid" disabled>Download video with sound</button>
   </div>
-  <div id="msg" role="status">Choose a cartoon avatar, test the demo, or load an audio file.</div>
+  <p style="font-size:13px;line-height:1.5;color:var(--mute);margin:10px 0 0">
+    <strong>Video with sound</strong> keeps a transparent background only in <strong>Chrome and Edge</strong>.
+    In other browsers, use <strong>Download transparent player</strong>: it is saved as an <strong>HTML file</strong>
+    (<code>transparent-avatar-player.html</code>) that you open in any browser. It plays with sound, the avatar is fully
+    transparent, and you can pick any background colour. To use it inside a web page, embed it with an iframe.
+  </p>
+  <div id="msg" role="status"></div>
   <video id="vprev" controls playsinline style="display:none;width:100%;max-width:288px;border-radius:14px;margin-top:12px"></video>
 </div>
-</main><script src="/lip-sync-studio/js/avatars.js"></script>
+<p style="grid-column:1/-1;margin:0;font-size:13px;color:var(--mute)">Avatar illustrations were generated with ChatGPT (OpenAI) and are used under OpenAI's <a href="https://openai.com/policies/terms-of-use/" target="_blank" rel="noopener" style="color:var(--acc)">terms of use</a>. The characters are fictional.</p>
+</main>
+<script src="/lip-sync-studio/js/avatars.js"></script>
 <script src="/lip-sync-studio/js/gif.js"></script>
 <script src="/lip-sync-studio/js/render.js"></script>
 <script src="/lip-sync-studio/js/audio.js"></script>
+<script src="/lip-sync-studio/js/audio-v2.js"></script>
+<script src="/lip-sync-studio/js/live.js"></script>
 <script src="/lip-sync-studio/js/app.js"></script>
 </body>
 </html>

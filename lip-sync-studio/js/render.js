@@ -4,7 +4,10 @@ const stage=$('stage'),sc=stage.getContext('2d',{willReadFrequently:true});
 const K=1.2,T=Math.PI*2,fps=50;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ss=(a,b,x)=>{const u=clamp((x-a)/(b-a),0,1);return u*u*(3-2*u)};
-const CROP={x:17,y:40,s:340};           // square crop of the portrait
+const CROP={x:17,y:40,s:340};           // square crop of the portrait (close-up)
+/* Photo size choices: a square window on the 374x502 portrait. Parts outside the picture stay transparent. */
+const FRAMES={close:CROP,medium:{x:-44,y:40,s:462},full:{x:-64,y:0,s:502}};
+let frame='close';
 function loadAvatars(){AV.forEach(a=>{a.img=new Image();a.img.onload=()=>{prep(a);renderThumbs()};a.img.src=a.src})}
 
 // find the dominant skin colour in a box (ignores lines, whites, tongue)
@@ -15,17 +18,28 @@ function skinIn(d,W,x0,y0,x1,y1){
   let best=null;m.forEach(e=>{if(!best||e[3]>best[3])best=e});
   return best?`rgb(${Math.round(best[0]/best[3])},${Math.round(best[1]/best[3])},${Math.round(best[2]/best[3])})`:'#fcc18a';
 }
+// average colour of the reddish lip pixels around the mouth (photo avatars: lower-lip rim); null if none found
+function lipIn(d,W,x0,y0,x1,y1){
+  let r=0,g=0,b=0,n=0;x0=Math.max(0,x0|0);y0=Math.max(0,y0|0);x1=Math.min(W-1,x1|0);y1=y1|0;
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=(y*W+x)*4;
+    if(d[i+3]>200&&d[i]>110&&d[i]-d[i+1]>90&&d[i]-d[i+2]>50){r+=d[i];g+=d[i+1];b+=d[i+2];n++}}
+  return n>20?[r/n|0,g/n|0,b/n|0]:null;
+}
 function prep(a){
   const W=a.img.naturalWidth,H=a.img.naturalHeight,c=document.createElement('canvas');c.width=W;c.height=H;
   const x=c.getContext('2d');x.drawImage(a.img,0,0);const d=x.getImageData(0,0,W,H).data;
   a.eyes.forEach(e=>e.skin=skinIn(d,W,e.x-e.rx*1.5,e.y-e.ry*1.6,e.x+e.rx*1.5,e.y+e.ry*1.6));
-  const m=a.mouth;m.skin=skinIn(d,W,m.x-m.w*.8,m.y-m.h*.9,m.x+m.w*.8,m.y+m.h*.9);a.ready=true;
+  const m=a.mouth;m.skin=skinIn(d,W,m.x-m.w*.8,m.y-m.h*.9,m.x+m.w*.8,m.y+m.h*.9);m.photo=!!a.photo;
+  m.lip=m.photo?lipIn(d,W,m.x-m.w*.7,m.y-m.h*1.6,m.x+m.w*.7,m.y+m.h*1.6):null;
+  m.tilt=(a.tilt||0)*Math.PI/180;a.ready=true;                 // optional "tilt" in degrees: negative = right side higher
 }
 
 /* ---------- natural blinking: random gaps, occasional double blink ---------- */
 const blinks=[];(()=>{let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;let t=1.2+r();
   while(t<4000){blinks.push(t);if(r()<.22)blinks.push(t+.3);t+=2.2+r()*3.2}})();
+const MAX_AUDIO=3600,MIN_AUDIO=.1;     // audio length limits in seconds (blink times below cover 4000 s)
 function lidAt(t){
+  t%=MAX_AUDIO;                        // idle blinking on a page left open for hours keeps blinking
   let i=-1,lo=0,hi=blinks.length-1;while(lo<=hi){const m=(lo+hi)>>1;if(blinks[m]<=t){i=m;lo=m+1}else hi=m-1}
   if(i<0)return 0;const d=t-blinks[i];if(d>.24)return 0;
   return d<.07?ss(0,.07,d):d<.11?1:1-ss(.11,.24,d);   // quick close, slower open
@@ -48,10 +62,33 @@ function drawLid(c,e,L){
 }
 
 /* ---------- mouth: open (0-1 jaw), wide (-1 rounded .. +1 spread), teeth (0-1) ---------- */
+/* Real-photo mouth: nothing is painted over the lips. Closed = the photo as it is. Open = a soft dark opening
+   with teeth and tongue drawn on top, so the picture's own skin and lips stay visible around it. */
+function drawMouthPhoto(c,m,P){
+  const open=clamp(P.open,0,1),wide=clamp(P.wide,-1,1),tv=P.teeth,u=m.w/65;
+  const hw=(m.w/2)*(.92+.1*wide)*(1-.12*open),yl=open*m.h*1.7;
+  if(yl<1.2)return;
+  c.save();c.translate(m.x,m.y);c.rotate(m.tilt||0);c.translate(0,-m.h*.12);
+  const path=()=>{c.beginPath();c.moveTo(-hw,0);c.quadraticCurveTo(0,-m.h*.1,hw,0);c.bezierCurveTo(hw*.8,yl*1.3,-hw*.8,yl*1.3,-hw,0);c.closePath()};
+  if(m.lip){                                                   // lower-lip rim, so the opening sits between two lips
+    const th=m.h*.55,[lr,lg,lb]=m.lip,lc=`rgb(${lr},${lg},${lb})`;
+    const gr=c.createLinearGradient(0,yl*.9,0,yl*1.1+th);gr.addColorStop(0,`rgb(${lr*.78|0},${lg*.7|0},${lb*.72|0})`);gr.addColorStop(.5,lc);gr.addColorStop(1,`rgb(${Math.min(255,lr*1.05)|0},${Math.min(255,lg*1.25)|0},${Math.min(255,lb*1.2)|0})`);
+    c.fillStyle=gr;c.beginPath();c.moveTo(-hw*1.04,-m.h*.04);c.bezierCurveTo(-hw*.85,yl*1.3+th*1.5,hw*.85,yl*1.3+th*1.5,hw*1.04,-m.h*.04);c.closePath();c.fill();
+  }
+  c.shadowColor='rgba(25,5,8,.75)';c.shadowBlur=2.5*u;c.fillStyle='rgba(40,9,13,.92)';path();c.fill();c.shadowBlur=0;
+  c.save();path();c.clip();
+  const tu=Math.min(yl*(.4+.3*tv),m.h*(.5+.2*tv));            // upper teeth
+  c.fillStyle='rgba(247,243,236,.95)';c.beginPath();c.moveTo(-hw-2,-4);c.lineTo(hw+2,-4);c.lineTo(hw+2,tu);
+  c.quadraticCurveTo(0,tu+m.h*.12,-hw-2,tu);c.closePath();c.fill();
+  if(yl>m.h*.55){const tr=ss(.55,1.2,yl/m.h);                  // tongue
+    c.fillStyle='rgba(196,84,96,.88)';c.beginPath();c.ellipse(0,yl*.85,hw*(.45+.1*tr),yl*.26,0,0,T);c.fill()}
+  c.restore();c.restore();
+}
 function drawMouth(c,m,P){
+  if(m.photo)return drawMouthPhoto(c,m,P);
   const rx=m.w*.62+6,ry=m.h*.78+7;
   const g=c.createRadialGradient(m.x,m.y,0,m.x,m.y,1);   // feathered skin patch hides the painted mouth
-  c.save();c.translate(m.x,m.y);c.scale(rx,ry);
+  c.save();c.translate(m.x,m.y);c.rotate(m.tilt||0);c.scale(rx,ry);
   const gr=c.createRadialGradient(0,0,0,0,0,1);gr.addColorStop(0,m.skin);gr.addColorStop(.82,m.skin);
   gr.addColorStop(1,m.skin.replace('rgb','rgba').replace(')',',0)'));
   c.fillStyle=gr;c.beginPath();c.arc(0,0,1,0,T);c.fill();c.restore();
@@ -61,7 +98,7 @@ function drawMouth(c,m,P){
   const smile=.95*(1-.6*Math.max(0,-wide)*Math.min(1,open*2));
   const lift=m.h*.24*smile,H=m.h*1.25,yl=open*H*(wide<-.4?1.12:1);
   const sw=2.7*u,ink='#2b0e12';
-  c.save();c.translate(m.x,m.y-m.h*.22);c.lineJoin='round';c.lineCap='round';
+  c.save();c.translate(m.x,m.y);c.rotate(m.tilt||0);c.translate(0,-m.h*.22);c.lineJoin='round';c.lineCap='round';
   if(yl<1.3){                                   // closed, happy smile
     c.strokeStyle=ink;c.lineWidth=sw;c.beginPath();c.moveTo(-hw,-lift);c.quadraticCurveTo(0,lift*1.1,hw,-lift);c.stroke();
     c.lineWidth=1.4*u;c.strokeStyle='rgba(60,25,25,.55)';
@@ -103,7 +140,7 @@ let BG=null,lastP=null,lastL=0,lastT=0,packing=false,forceT=false;   // BG null 
 function draw(c,a,P,lid,t){
   c.clearRect(0,0,240,240);const bgc=forceT?null:BG;if(bgc){c.fillStyle=bgc;c.fillRect(0,0,240,240)}
   if(!(a.img.complete&&a.img.naturalWidth&&a.ready))return;
-  const mo=headMotion(t,P.loud||0),R=a.crop||CROP,pv=a.pivot||[187,380],k=.37;
+  const mo=headMotion(t,P.loud||0),R=frame==='close'?(a.crop||CROP):FRAMES[frame],pv=a.pivot||[187,380],k=.37;
   c.save();c.scale(240/R.s,240/R.s);c.translate(-R.x,-R.y);
   c.translate(pv[0]+mo.dx*k,pv[1]);c.rotate(mo.phi*.8);c.translate(-pv[0],-pv[1]+mo.dy*k);
   c.drawImage(a.img,0,0);a.eyes.forEach(e=>drawLid(c,e,lid));drawMouth(c,a.mouth,P);

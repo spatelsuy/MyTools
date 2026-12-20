@@ -42,7 +42,7 @@ async function analyse(buf){
 }
 let env=null;
 function poseAt(t){
-  if(!env)return REST;t=Math.max(0,t+.035);             // mouth leads the sound slightly, like real speech
+  if(!env||!env.O.length)return REST;t=Math.max(0,t+.035);             // mouth leads the sound slightly, like real speech
   const p=clamp(t*fps,0,env.O.length-1),i=Math.floor(p),j=Math.min(env.O.length-1,i+1),f=p-i,m=a=>a[i]*(1-f)+a[j]*f;
   return{open:m(env.O),wide:m(env.W),teeth:m(env.TE),loud:m(env.L)};
 }

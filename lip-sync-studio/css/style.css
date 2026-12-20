@@ -10,7 +10,11 @@ h1{grid-column:1/-1;margin:0;font-size:28px;font-weight:600}
 .checker{background:conic-gradient(#d9d9e3 25%,#fff 0 50%,#d9d9e3 0 75%,#fff 0) 0 0/24px 24px!important}
 .sw{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
 .b.alt[aria-pressed=true]{background:var(--acc);color:#fff}
-canvas#stage{width:100%;aspect-ratio:1;border-radius:14px;display:block;background:#fff;object-fit:contain}
+canvas#stage,canvas#stage2{width:100%;aspect-ratio:1;border-radius:14px;display:block;background:#fff;object-fit:contain}
+.stages{display:flex;gap:10px}
+.stages figure{flex:1;min-width:0;margin:0}
+figcaption{font-size:13px;font-weight:600;color:var(--mute);text-align:center;margin-top:6px}
+figcaption[hidden]{display:none}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px;align-items:center}
 h2{font-size:15px;margin:0 0 8px;font-weight:600;color:var(--mute)}
 .av{border:2px solid var(--line);background:#fff;border-radius:14px;padding:5px;cursor:pointer;font:inherit;color:var(--ink);text-align:center;min-width:88px}
@@ -22,9 +26,20 @@ select{font:inherit;font-size:14px;color:var(--ink);background:#fff;border:1px s
 input[type=color]{width:44px;height:34px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#fff;cursor:pointer}
 button.b,label.file{font:inherit;font-weight:600;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;background:var(--acc);color:#fff;display:inline-block}
 button.b.alt{background:#efecff;color:var(--acc)}
+/* Control groups under the preview: label on its own line, buttons share the row evenly */
+.ctl{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.cl{font-size:13px;font-weight:600;color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button.b{flex:1 1 auto;padding:9px 12px;font-size:14px;white-space:nowrap}
+.note{font-size:13px;line-height:1.45;color:var(--mute);margin:2px 0 0}
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,input:focus-visible,select:focus-visible,label.file:focus-within{outline:3px solid #9a90ff;outline-offset:2px}
 #msg{min-height:24px;color:var(--mute);font-size:14px;margin-top:12px}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 .hide{display:none!important}
 
+
+/* Record from microphone */
+button[hidden]{display:none!important}
+#rec.on{background:#c62828;color:#fff}
+#rect{font-variant-numeric:tabular-nums;color:var(--mute);min-width:3ch}

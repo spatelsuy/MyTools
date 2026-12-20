@@ -1,7 +1,7 @@
 /* App: controls, background, playback and exports (PNG, GIF, video, transparent player). */
 /* ---------- background: transparent or any colour ---------- */
 const bgT=$('bgT'),bgC=$('bgC');
-function setBG(v){BG=v;stage.style.background=v||'';stage.classList.toggle('checker',!v);bgT.setAttribute('aria-pressed',String(!v));
+function setBG(v){BG=v;[stage,$('stage2')].filter(Boolean).forEach(s=>{s.style.background=v||'';s.classList.toggle('checker',!v)});bgT.setAttribute('aria-pressed',String(!v));
   if(v)bgC.value=v;}
 bgT.onclick=()=>setBG(null);bgC.oninput=()=>setBG(bgC.value);
 document.querySelectorAll('.sw').forEach(b=>{b.style.background=b.dataset.c;b.onclick=()=>setBG(b.dataset.c)});
@@ -24,12 +24,41 @@ function renderThumbs(){
     b.append(cv,l);b.onclick=()=>{cur=a;renderThumbs()};avs.append(b);
   });
 }
+/* Lip-sync method: A = original (audio.js), B = new LPC method (audio-v2.js). B is the default.
+   The method switch and Compare buttons are commented out in index.html (search it for "Lip-sync method").
+   Un-comment that markup and they work again: with it present both methods are analysed when a file loads,
+   so switching is instant. Without it only the LPC method is analysed. */
+const hasMethodUI=!!($('engA')&&$('engB')&&$('cmp')&&$('stage2')&&$('fig2'));
+let engine='B',compare=false,sc2=null;
+const pose=t=>engine==='B'&&env2?poseAtV2(t):poseAt(t);
+const poseOf=(e,t)=>e==='B'&&env2?poseAtV2(t):poseAt(t);
+const NAMES={A:'Original',B:'New (LPC)'};
+function showLabels(){
+  $('cap1').hidden=!compare;$('cap1').textContent=NAMES.A;$('fig2').hidden=!compare;$('cap2').textContent=NAMES.B;
+  $('engA').disabled=$('engB').disabled=compare;
+  $('cmp').setAttribute('aria-pressed',String(compare));
+}
+/* Photo size: how much of the portrait is shown. Applies to the preview, thumbnails and every export. */
+function setFrame(f){frame=f;['close','medium','full'].forEach(k=>$('fr_'+k).setAttribute('aria-pressed',String(k===f)));renderThumbs()}
+['close','medium','full'].forEach(k=>$('fr_'+k).onclick=()=>setFrame(k));
+
+function setEngine(e){engine=e;$('engA').setAttribute('aria-pressed',String(e==='A'));$('engB').setAttribute('aria-pressed',String(e==='B'))}
+if(hasMethodUI){
+  sc2=$('stage2').getContext('2d',{willReadFrequently:true});
+  setEngine(engine);                    // the buttons start on the default method
+  $('engA').onclick=()=>setEngine('A');$('engB').onclick=()=>setEngine('B');
+  /* Compare: the left avatar always uses the Original method and the right one the New method, driven by the same audio. */
+  $('cmp').onclick=()=>{compare=!compare;showLabels()};
+}
+
 $('demoBtn').onclick=()=>{demoMode=!demoMode;$('demoBtn').textContent=demoMode?'Stop Demo':'Test Talking'};
 $('file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;demoMode=false;$('demoBtn').textContent='Test Talking';msg('Analysing speech…');
   try{
     const ac=new AudioContext(),buf=await ac.decodeAudioData(await f.arrayBuffer());ac.close();
-    env=await analyse(buf);dur=buf.duration;
+    if(buf.duration<MIN_AUDIO){msg(`That audio is too short (${(buf.duration*1000).toFixed(0)} ms). Please choose a clip of at least ${MIN_AUDIO} seconds.`);return}
+    if(buf.duration>MAX_AUDIO){msg(`That audio is ${(buf.duration/60).toFixed(1)} minutes long. The limit is ${MAX_AUDIO/60} minutes. Please choose a shorter file.`);return}
+    env=hasMethodUI?await analyse(buf):null;env2=await analyseV2(buf);dur=buf.duration;
     if(audio){audio.pause();URL.revokeObjectURL(audio.src)}
     playing=false;$('play').textContent='Play';audio=new Audio(URL.createObjectURL(f));
     if(ctxA)ctxA.close();ctxA=new AudioContext();dest=ctxA.createMediaStreamDestination();
@@ -40,8 +69,9 @@ $('file').onchange=async e=>{
 };
 function loop(){
   const t=playing&&audio?audio.currentTime:performance.now()/1000;
-  const P=playing&&env?poseAt(t):demoMode?demoPose(t):REST;
+  const fromAudio=playing&&(env||env2),P=live.on?live.pose:fromAudio?(compare?poseOf('A',t):pose(t)):demoMode?demoPose(t):REST;   // live = microphone (js/live.js)
   const L=lidAt(t);lastP=P;lastL=L;lastT=t;sc.setTransform(K,0,0,K,0,0);draw(sc,cur,P,L,t);if(packing)drawPack(P,L,t);
+  if(compare){sc2.setTransform(K,0,0,K,0,0);draw(sc2,cur,!live.on&&fromAudio?poseOf('B',t):P,L,t)}
   requestAnimationFrame(loop);
 }
 $('play').onclick=async()=>{
@@ -68,7 +98,7 @@ $('gif').onclick=async()=>{
     cache.set(key,best);return best};
   const frames=[];
   for(let f=0;f<total;f++){
-    const t=f*step;draw(x,cur,poseAt(t),lidAt(t),t);
+    const t=f*step;draw(x,cur,pose(t),lidAt(t),t);
     const px=x.getImageData(0,0,S,S).data,idx=new Uint8Array(S*S);
     for(let j=0;j<S*S;j++)idx[j]=(tr&&px[j*4+3]<128)?255:near(px[j*4],px[j*4+1],px[j*4+2]);
     frames.push(idx);
@@ -159,4 +189,3 @@ $('pl').onclick=async()=>{
   audio.addEventListener('ended',end);packing=true;rec.start();playing=true;await audio.play();
 };
 loadAvatars();renderThumbs();loop();
-msg('Pick a smiling character, load audio, then press Play. Use Test Talking to preview every mouth shape.');
