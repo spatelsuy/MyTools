@@ -8,7 +8,7 @@ export to PNG, GIF, video with sound, and a transparent player page that works i
 
 ## Using it
 1. Pick an avatar and a **Photo size** (Close-up, Upper body or Full).
-2. Choose an audio file (up to 60 minutes, at least 0.1 seconds) and press **Play**, or press **Record from microphone** and speak: the avatar follows your voice live. **Test Talking** shows every mouth shape without audio.
+2. Choose an audio file (up to 60 minutes, at least 0.1 seconds) and press **Play**, press **Record from microphone** to speak live, or click **Male voice** / **Female voice** under **Try with a sample voice** to hear a demo instantly.
 3. Export a PNG, GIF (silent, first 30 seconds), video with sound, or the transparent player.
 
 ## How the lip-sync works
@@ -89,7 +89,7 @@ For a cartoon, the code paints a skin-coloured patch over the original mouth and
 - It is an overlay, not a re-rendered mouth, so it suits small movements best. Lighting and angle matter: a front-facing photo with a closed, relaxed mouth works best.
 
 ### 4. Check it in the page
-1. Press **Test Talking** and watch every mouth shape.
+1. Click **Try with a sample voice** (Male or Female) and watch the mouth shapes.
 2. Wait for a blink: the eyelid should cover the whole eye.
 3. Try all three photo sizes.
 4. Watch the head sway. If it rotates around the wrong point, add a `pivot` at the neck.

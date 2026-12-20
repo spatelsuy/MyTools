@@ -4,7 +4,36 @@
 const live={on:false,pose:{open:0,wide:.4,teeth:0,loud:0}};
 (function(){
   const MAX_SEC=300;                                   // auto-stop after 5 minutes
-  let stream=null,actx=null,an=null,rec=null,chunks=[],timer=null,t0=0,raf=0,lastBlob=null,lastName='recording.webm';
+  let stream=null,actx=null,an=null,rec=null,chunks=[],timer=null,raf=0,lastBlob=null,lastName='recording.webm';
+  let tAccum=0,tResume=0,paused=false;
+
+  function elapsedSecs(){
+    return tAccum+(paused?0:(performance.now()-tResume)/1000);
+  }
+
+  function pauseRec(){
+    if(!live.on||!rec||rec.state!=='recording')return;
+    try{rec.pause()}catch(e){}
+    tAccum+=(performance.now()-tResume)/1000;
+    paused=true;
+    live.pose.open=0;live.pose.loud=0;
+    if($('pauserec')){$('pauserec').textContent='▶ Resume';$('pauserec').setAttribute('aria-pressed','true')}
+    msg('Recording paused. Press Resume to continue.');
+  }
+
+  function resumeRec(){
+    if(!live.on||!rec||rec.state!=='paused')return;
+    try{rec.resume()}catch(e){}
+    tResume=performance.now();
+    paused=false;
+    if($('pauserec')){$('pauserec').textContent='⏸ Pause';$('pauserec').setAttribute('aria-pressed','false')}
+    msg('Recording… speak and the avatar follows your voice. Press Stop when you are done.');
+  }
+
+  function togglePause(){
+    if(paused)resumeRec();
+    else pauseRec();
+  }
 
   function targets(lv,f1,f2,hi){
     let o=0,w=.4,te=0;
@@ -21,6 +50,7 @@ const live={on:false,pose:{open:0,wide:.4,teeth:0,loud:0}};
     const binHz=actx.sampleRate/N,bin=hz=>Math.max(1,Math.round(hz/binHz)),hw=Math.max(1,Math.round(75/binHz));
     let ref=.03,nf=.002,so=0,sw=.4,st=0,sl=0,last=performance.now();
     return function step(){
+      if(paused){live.pose.open=0;live.pose.loud=0;return}
       an.getFloatTimeDomainData(buf);
       const now=performance.now(),dt=Math.min(100,now-last);last=now;
       const re=new Float32Array(N),im=new Float32Array(N);let e=0;
@@ -48,8 +78,8 @@ const live={on:false,pose:{open:0,wide:.4,teeth:0,loud:0}};
   async function start(){
     if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)){
       msg('Microphone recording is not available in this browser. It needs HTTPS and a recent browser.');return}
-    if(playing)$('play').click();
-    demoMode=false;$('demoBtn').textContent='Test Talking';
+    if(playing&&audio){audio.pause();playing=false;if(typeof updateBtnStates==='function')updateBtnStates()}
+    demoMode=false;
     try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
     catch(err){msg(err&&err.name==='NotFoundError'?'No microphone was found.':'Microphone access was blocked. Allow it in the browser address bar, then try again.');return}
     actx=new AudioContext();await actx.resume();
@@ -61,22 +91,26 @@ const live={on:false,pose:{open:0,wide:.4,teeth:0,loud:0}};
     rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
     rec.onstop=finish;rec.start(250);
     const step=makeStepper();live.on=true;btns(false);
+    tAccum=0;tResume=performance.now();paused=false;
+    if($('pauserec')){$('pauserec').hidden=false;$('pauserec').textContent='⏸ Pause';$('pauserec').setAttribute('aria-pressed','false')}
     $('rec').textContent='■ Stop recording';$('rec').classList.add('on');$('saverec').hidden=true;
-    t0=performance.now();msg('Recording… speak and the avatar follows your voice. Press Stop when you are done.');
-    timer=setInterval(()=>{const s=(performance.now()-t0)/1000;$('rect').textContent=fmt(s);if(s>=MAX_SEC)stop()},250);
+    msg('Recording… speak and the avatar follows your voice. Press Stop when you are done.');
+    timer=setInterval(()=>{const s=elapsedSecs();$('rect').textContent=fmt(s);if(s>=MAX_SEC)stop()},250);
     const tick=()=>{if(!live.on)return;step();raf=requestAnimationFrame(tick)};tick();
   }
 
   function stop(){
     if(!live.on)return;live.on=false;cancelAnimationFrame(raf);clearInterval(timer);
+    paused=false;
+    if($('pauserec')){$('pauserec').hidden=true;$('pauserec').textContent='⏸ Pause';$('pauserec').setAttribute('aria-pressed','false')}
     try{rec.stop()}catch(e){}
     stream.getTracks().forEach(t=>t.stop());try{actx.close()}catch(e){}
     live.pose.open=0;live.pose.loud=0;
-    $('rec').textContent='● Record from microphone';$('rec').classList.remove('on');
+    $('rec').textContent='Record from microphone';$('rec').classList.remove('on');
   }
 
   async function finish(){
-    const secs=(performance.now()-t0)/1000;
+    const secs=elapsedSecs();
     const blob=new Blob(chunks,{type:(rec.mimeType||'audio/webm').split(';')[0]});
     if(secs<.7||!blob.size){msg('That recording was too short. Please try again.');btns(!!(env||env2));return}
     lastBlob=blob;$('saverec').hidden=false;
@@ -85,5 +119,6 @@ const live={on:false,pose:{open:0,wide:.4,teeth:0,loud:0}};
   }
 
   $('rec').onclick=()=>live.on?stop():start();
+  if($('pauserec'))$('pauserec').onclick=togglePause;
   $('saverec').onclick=()=>{if(lastBlob)save(lastBlob,lastName)};
 })();

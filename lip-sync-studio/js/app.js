@@ -11,8 +11,30 @@ $('png').onclick=()=>{const S=960,oc=document.createElement('canvas');oc.width=o
   oc.toBlob(b=>{save(b,'avatar'+(BG?'':'-transparent')+'.png');msg(BG?'PNG saved.':'Transparent PNG saved (smooth edges, works on any background).')})};
 
 /* ---------- UI ---------- */
-let cur=AV[0],demoMode=false,audio=null,dur=0,playing=false,ctxA=null,dest=null;
-const msg=t=>$('msg').textContent=t,btns=on=>['play','gif','vid','pl'].forEach(k=>$(k).disabled=!on);
+let cur=AV[0],demoMode=false,dur=0,playing=false;
+let activeSource=null,userAudioData=null;
+let audio=new Audio(),ctxA=null,dest=null,mediaSrc=null;
+
+audio.onended=()=>{playing=false;activeSource=null;updateBtnStates()};
+
+function ensureAudioGraph(){
+  if(!ctxA){
+    ctxA=new (window.AudioContext||window.webkitAudioContext)();
+    dest=ctxA.createMediaStreamDestination();
+    mediaSrc=ctxA.createMediaElementSource(audio);
+    mediaSrc.connect(dest);
+    mediaSrc.connect(ctxA.destination);
+  }
+}
+
+const msg=t=>$('msg').textContent=t;
+const btns=on=>['gif','vid','pl'].forEach(k=>$(k).disabled=!on);
+function updateBtnStates(){
+  if($('sampleMale'))$('sampleMale').setAttribute('aria-pressed',String(activeSource==='male'&&playing));
+  if($('sampleFemale'))$('sampleFemale').setAttribute('aria-pressed',String(activeSource==='female'&&playing));
+  $('play').disabled=!userAudioData;
+  $('play').textContent=(activeSource==='user'&&playing)?'Pause':'Play';
+}
 const avs=$('avs');
 function renderThumbs(){
   avs.innerHTML='';
@@ -51,22 +73,64 @@ if(hasMethodUI){
   $('cmp').onclick=()=>{compare=!compare;showLabels()};
 }
 
-$('demoBtn').onclick=()=>{demoMode=!demoMode;$('demoBtn').textContent=demoMode?'Stop Demo':'Test Talking'};
+async function setupUserAudio(buf, srcUrl, label){
+  if(buf.duration<MIN_AUDIO){msg(`That audio is too short (${(buf.duration*1000).toFixed(0)} ms). Please choose a clip of at least ${MIN_AUDIO} seconds.`);return false}
+  if(buf.duration>MAX_AUDIO){msg(`That audio is ${(buf.duration/60).toFixed(1)} minutes long. The limit is ${MAX_AUDIO/60} minutes. Please choose a shorter file.`);return false}
+  const e1=hasMethodUI?await analyse(buf):null,e2=await analyseV2(buf);
+  userAudioData={buf,url:srcUrl,name:label,env:e1,env2:e2,dur:buf.duration};
+  env=e1;env2=e2;dur=buf.duration;
+  ensureAudioGraph();
+  audio.pause();
+  audio.src=srcUrl;
+  audio.currentTime=0;
+  playing=false;activeSource=null;updateBtnStates();
+  btns(true);msg(`Loaded ${label} (${dur.toFixed(1)} s). Press Play to preview.`+(dur>30?' GIF export uses the first 30 s.':''));
+  return true;
+}
+
 $('file').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;demoMode=false;$('demoBtn').textContent='Test Talking';msg('Analysing speech…');
+  const f=e.target.files[0];if(!f)return;demoMode=false;msg('Analysing speech…');
   try{
-    const ac=new AudioContext(),buf=await ac.decodeAudioData(await f.arrayBuffer());ac.close();
-    if(buf.duration<MIN_AUDIO){msg(`That audio is too short (${(buf.duration*1000).toFixed(0)} ms). Please choose a clip of at least ${MIN_AUDIO} seconds.`);return}
-    if(buf.duration>MAX_AUDIO){msg(`That audio is ${(buf.duration/60).toFixed(1)} minutes long. The limit is ${MAX_AUDIO/60} minutes. Please choose a shorter file.`);return}
-    env=hasMethodUI?await analyse(buf):null;env2=await analyseV2(buf);dur=buf.duration;
-    if(audio){audio.pause();URL.revokeObjectURL(audio.src)}
-    playing=false;$('play').textContent='Play';audio=new Audio(URL.createObjectURL(f));
-    if(ctxA)ctxA.close();ctxA=new AudioContext();dest=ctxA.createMediaStreamDestination();
-    const src=ctxA.createMediaElementSource(audio);src.connect(dest);src.connect(ctxA.destination);
-    audio.onended=()=>{playing=false;$('play').textContent='Play'};
-    btns(true);msg(`Loaded ${f.name} (${dur.toFixed(1)} s). Press Play to preview.`+(dur>30?' GIF export uses the first 30 s.':''));
+    const ac=new (window.AudioContext||window.webkitAudioContext)(),buf=await ac.decodeAudioData(await f.arrayBuffer());ac.close();
+    await setupUserAudio(buf, URL.createObjectURL(f), f.name);
   }catch(err){console.error(err);msg('That file could not be decoded. Try an MP3, WAV, M4A or OGG file.')}
 };
+
+async function toggleSample(type, file, name){
+  demoMode=false;
+  ensureAudioGraph();
+  if(activeSource===type&&playing){
+    audio.pause();
+    playing=false;
+    activeSource=null;
+    updateBtnStates();
+    msg(`Paused ${name}.`);
+    return;
+  }
+  msg(`Loading ${name}…`);
+  try{
+    const res=await fetch(file);
+    if(!res.ok)throw new Error(`HTTP ${res.status}`);
+    const ab=await res.arrayBuffer();
+    const ac=new (window.AudioContext||window.webkitAudioContext)(),buf=await ac.decodeAudioData(ab.slice(0));ac.close();
+    env=hasMethodUI?await analyse(buf):null;env2=await analyseV2(buf);dur=buf.duration;
+    const blob=new Blob([ab],{type:'audio/wav'});
+    audio.pause();
+    audio.src=URL.createObjectURL(blob);
+    audio.currentTime=0;
+    activeSource=type;
+    await ctxA.resume();
+    await audio.play();
+    playing=true;
+    updateBtnStates();
+    btns(true);
+    msg(`Playing ${name}. The avatar lips move to the speech!`);
+  }catch(err){console.error(err);msg(`Could not load ${name}.`)}
+}
+
+if($('sampleMale'))$('sampleMale').onclick=()=>toggleSample('male','audio/sample-male.wav','Sample voice (Male)');
+if($('sampleFemale'))$('sampleFemale').onclick=()=>toggleSample('female','audio/sample-female.wav','Sample voice (Female)');
+
 function loop(){
   const t=playing&&audio?audio.currentTime:performance.now()/1000;
   const fromAudio=playing&&(env||env2),P=live.on?live.pose:fromAudio?(compare?poseOf('A',t):pose(t)):demoMode?demoPose(t):REST;   // live = microphone (js/live.js)
@@ -74,10 +138,24 @@ function loop(){
   if(compare){sc2.setTransform(K,0,0,K,0,0);draw(sc2,cur,!live.on&&fromAudio?poseOf('B',t):P,L,t)}
   requestAnimationFrame(loop);
 }
+
 $('play').onclick=async()=>{
-  demoMode=false;$('demoBtn').textContent='Test Talking';
-  if(playing){audio.pause();playing=false;$('play').textContent='Play';return}
-  await ctxA.resume();await audio.play();playing=true;$('play').textContent='Pause';
+  demoMode=false;
+  if(!userAudioData)return;
+  ensureAudioGraph();
+  if(activeSource==='user'&&playing){
+    audio.pause();playing=false;updateBtnStates();return;
+  }
+  if(activeSource!=='user'){
+    env=userAudioData.env;env2=userAudioData.env2;dur=userAudioData.dur;
+    if(audio.src!==userAudioData.url)audio.src=userAudioData.url;
+    audio.currentTime=0;
+    activeSource='user';
+  }
+  await ctxA.resume();
+  await audio.play();
+  playing=true;
+  updateBtnStates();
 };
 
 $('gif').onclick=async()=>{

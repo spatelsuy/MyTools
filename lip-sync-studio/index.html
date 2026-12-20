@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lip-Sync Avatar Studio — SPBasic Tools</title>
 <meta name="description" content="Make smiling cartoon avatars talk from your audio. Natural blinking, head movement, transparent PNG, GIF and video. Runs in your browser; your audio is never uploaded.">
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'self';
+  script-src 'self' 'unsafe-inline';
+  style-src 'self' 'unsafe-inline';
+  img-src 'self' blob: data:;
+  media-src 'self' blob:;
+  connect-src 'self';
+  base-uri 'none';
+  form-action 'none'">
 
 <!-- Favicons & App Icons -->
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -34,9 +43,12 @@
     <figure id="fig2" hidden><canvas id="stage2" width="288" height="288"></canvas><figcaption id="cap2"></figcaption></figure>
     -->
   </div>
-  <div class="seg" style="margin-top:14px">
-    <button class="b" id="play" disabled>Play</button>
-    <button class="b alt" id="demoBtn">Test Talking</button>
+  <div class="ctl" role="group" aria-label="Try with a sample voice" style="margin-top:14px;padding-top:0;border-top:0">
+    <span class="cl">Try with a sample voice</span>
+    <div class="seg">
+      <button class="b alt" id="sampleMale" type="button" aria-pressed="false">Male voice</button>
+      <button class="b alt" id="sampleFemale" type="button" aria-pressed="false">Female voice</button>
+    </div>
   </div>
   <div class="ctl" role="group" aria-label="Photo size">
     <span class="cl">Photo size</span>
@@ -44,6 +56,12 @@
       <button class="b alt" id="fr_close" aria-pressed="true">Close-up</button>
       <button class="b alt" id="fr_medium" aria-pressed="false">Upper body</button>
       <button class="b alt" id="fr_full" aria-pressed="false">Full</button>
+    </div>
+  </div>
+  <div class="ctl" role="group" aria-label="Playback">
+    <span class="cl">Your audio</span>
+    <div class="seg">
+      <button class="b" id="play" disabled type="button">Play</button>
     </div>
   </div>
   <!-- Lip-sync method: switch between the original and the new (LPC) method, or compare both side by side.
@@ -65,7 +83,7 @@
 <div class="panel">
   <h2>Pick an avatar</h2>
   <div class="row" id="avs"></div>
-  <p style="font-size:13px;color:var(--mute);margin:-4px 0 16px">Pick a presenter, load your audio and press Play to preview the lip-sync, or use Test Talking to see every mouth shape without audio. All the characters blink naturally, and their mouths follow the vowels and consonants in your speech.</p>
+  <p style="font-size:13px;color:var(--mute);margin:-4px 0 16px">Pick a presenter, load your audio and press Play to preview the lip-sync, or use Try with a sample voice to hear it in action. All the characters blink naturally, and their mouths follow the vowels and consonants in your speech.</p>
 
   <h2>Background</h2>
   <div class="row">
@@ -79,8 +97,9 @@
 
   <h2>Your audio</h2>
   <div class="row">
-    <label class="file">Choose audio file<input type="file" id="file" accept="audio/*"></label> OR 
+    <label class="file">Choose audio file<input type="file" id="file" accept="audio/*"></label> OR
     <button class="b alt" id="rec" type="button">Record from microphone</button>
+    <button class="b alt" id="pauserec" type="button" hidden>⏸ Pause</button>
     <span id="rect" aria-live="polite"></span>
     <button class="b alt" id="saverec" type="button" hidden>Save recording</button>
   </div>
