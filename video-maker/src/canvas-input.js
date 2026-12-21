@@ -4,11 +4,87 @@ import { handles } from './card-render.js';
 import { cv } from './dom.js';
 import { renderProps } from './layout-editor.js';
 import { CARDSC, draw, mrect } from './render.js';
-import { normDeg, pbGet, pbHit, renderScenes, setPsel } from './scenes-panel.js';
+import { normDeg, pbGet, pbGetItem, pbHit, renderScenes, setPsel } from './scenes-panel.js';
 
 /* Keep an item of this size inside 0..limit. An item larger than the card is centred instead. */
 function inside(pos, size, limit) {
   return size >= limit ? (limit - size) / 2 : Math.max(0, Math.min(limit - size, pos));
+}
+
+/* Scene page: keep the dragged item on the card, as the Design page does.
+   An item may not stick out further than it did before the drag step (so one already out can be pulled back in). */
+var PB_KEYS = ['x', 'y', 'r', 'w', 'scale'];
+function pbSnap(o) {
+  var s = {};
+  PB_KEYS.forEach(function (k) {
+    /* a line's scale is just its length (w) over 400, so only w is tracked for lines */
+    if (typeof o[k] === 'number' && !(k === 'scale' && o.type === 'line')) s[k] = o[k];
+  });
+  return s;
+}
+function pbBlend(o, a, b, t) {
+  PB_KEYS.forEach(function (k) {
+    if (!(k in a)) return;
+    var v = a[k] + (b[k] - a[k]) * t;
+    o[k] = k === 'scale' ? Math.round(v * 100) / 100 : Math.round(v);
+  });
+}
+/* How far (in pixels) the item, as drawn in the latest frame, sticks out of the card. 0 = fully inside. */
+function pbOverflow(it, o) {
+  var P = state.PBR,
+    m = null,
+    j;
+  if (!P) return 0;
+  for (j = 0; P.items && j < P.items.length; j++) {
+    var c = P.items[j];
+    if (c.type === it.type && (c.i === it.i || (c.type !== 'box' && c.type !== 'line'))) {
+      m = c;
+      break;
+    }
+  }
+  if (!m && P.r && P.r[it.i]) m = P.r[it.i];
+  if (!m) return 0;
+  var zs = it.type === 'line' ? 1 : o.scale || 1,
+    a = ((o.r || 0) * Math.PI) / 180,
+    cx = it.type === 'box' ? m.cx + (o.x || 0) : m.cx,
+    cy = it.type === 'box' ? m.cy + (o.y || 0) : m.cy,
+    /* include the outline and side handle (17px), so the handles stay fully on the card and can be grabbed to shrink the item */
+    hw = (m.w / 2 + 17) * zs,
+    hh = (m.h / 2 + 8) * zs,
+    ex = Math.abs(Math.cos(a)) * hw + Math.abs(Math.sin(a)) * hh,
+    ey = Math.abs(Math.sin(a)) * hw + Math.abs(Math.cos(a)) * hh;
+  return (
+    Math.max(0, ex - cx) +
+    Math.max(0, cx + ex - state.W) +
+    Math.max(0, ey - cy) +
+    Math.max(0, cy + ey - state.H)
+  );
+}
+/* Draw the drag step; if it pushes the item further off the card, keep the largest part of the step that does not. */
+function pbDrawLimited(d) {
+  var o = d.o,
+    it = d.it,
+    target = pbSnap(o);
+  draw(state.tpos);
+  var ov = pbOverflow(it, o);
+  if (ov > d.ov + 0.5) {
+    var lo = 0,
+      hi = 1,
+      mid,
+      i;
+    for (i = 0; i < 6; i++) {
+      mid = (lo + hi) / 2;
+      pbBlend(o, d.last, target, mid);
+      draw(state.tpos);
+      if (pbOverflow(it, o) <= d.ov + 0.5) lo = mid;
+      else hi = mid;
+    }
+    pbBlend(o, d.last, target, lo);
+    draw(state.tpos);
+    ov = pbOverflow(it, o);
+  }
+  d.last = pbSnap(o);
+  d.ov = ov;
 }
 
 function pt(ev) {
@@ -73,7 +149,23 @@ export function bindCanvasInput() {
     draw(state.tpos);
   });
   cv.addEventListener('pointermove', function (ev) {
-    if (!state.drag) return;
+    if (!state.drag) {
+      /* Design page: show a two-sided arrow while the pointer is on a resize handle of the selected element. */
+      if (state.editOn && !state.playing && !state.recording) {
+        var cur = 'move',
+          se = state.SEL >= 0 ? state.LAY.els[state.SEL] : null;
+        if (se) {
+          var p0 = pt(ev),
+            rad = Math.max(30, state.W / 30);
+          handles(se).forEach(function (h) {
+            if (cur === 'move' && Math.abs(p0[0] - h[0]) < rad && Math.abs(p0[1] - h[1]) < rad)
+              cur = { n: 'ns', s: 'ns', e: 'ew', w: 'ew', nw: 'nwse', se: 'nwse', ne: 'nesw', sw: 'nesw' }[h[2]] + '-resize';
+          });
+        }
+        cv.style.cursor = cur;
+      }
+      return;
+    }
     var q = pt(ev),
       dx = q[0] - state.drag.ox,
       dy = q[1] - state.drag.oy,
@@ -129,22 +221,46 @@ export function bindCanvasInput() {
       draw(state.tpos);
     }
   });
-  /* Point boxes on the preview: drag a box to move it, drag the round handle above it to rotate it */
+  /* Point boxes and scene text elements on the preview: drag to move, drag the round handle above to rotate */
   cv.addEventListener('pointerdown', function (ev) {
     var q0 = pt(ev),
       h0 = pbHit(q0);
     if (h0) {
       var ps = state.PBR.s;
       state.MSEL = null;
-      if (!state.PSEL || state.PSEL.s !== ps || state.PSEL.i !== h0.i) {
-        setPsel({ s: ps, i: h0.i });
+      var it = h0.item || { type: 'box', i: h0.i };
+      if (
+        !state.PSEL ||
+        state.PSEL.s !== ps ||
+        state.PSEL.type !== it.type ||
+        (it.type === 'box' && state.PSEL.i !== it.i)
+      ) {
+        setPsel({ s: ps, type: it.type, i: it.i });
         renderScenes();
       }
-      var po = pbGet(ps, h0.i),
-        pr = state.PBR.r[h0.i];
-      state.pdrag = h0.h
-        ? { m: 'rot', o: po, cx: pr.cx + po.x, cy: pr.cy + po.y }
-        : { m: 'mv', o: po, ox: q0[0], oy: q0[1], sx: po.x, sy: po.y };
+      var po = pbGetItem(ps, it),
+        cx = it.type === 'box' ? it.cx + (po.x || 0) : it.cx,
+        cy = it.type === 'box' ? it.cy + (po.y || 0) : it.cy,
+        rad = ((po.r || 0) * Math.PI) / 180;
+      if (h0.h === 'rot' || h0.h === true) {
+        state.pdrag = { m: 'rot', o: po, cx: cx, cy: cy, it: it };
+      } else if (h0.h === 'rs-e' || h0.h === 'rs-w') {
+        state.pdrag = {
+          m: h0.h,
+          o: po,
+          ox: q0[0],
+          oy: q0[1],
+          rad: rad,
+          it: it,
+          origW: it.w,
+          origBoxW: po.w || 0,
+          origScale: po.scale || 1,
+        };
+      } else {
+        state.pdrag = { m: 'mv', o: po, ox: q0[0], oy: q0[1], sx: po.x, sy: po.y, it: it };
+      }
+      state.pdrag.last = pbSnap(po);
+      state.pdrag.ov = pbOverflow(it, po);
       try {
         cv.setPointerCapture(ev.pointerId);
       } catch (err) {
@@ -168,19 +284,38 @@ export function bindCanvasInput() {
     }
   });
   cv.addEventListener('pointermove', function (ev) {
-    if (!state.pdrag) return;
+    if (!state.pdrag) {
+      /* Hovering: a two-sided arrow over a side handle of the selected item, the move cursor otherwise. */
+      if (state.PSEL && !state.MSEL && !state.drag) {
+        var hv = pbHit(pt(ev));
+        cv.style.cursor = hv && (hv.h === 'rs-e' || hv.h === 'rs-w') ? 'ew-resize' : 'move';
+      }
+      return;
+    }
     var q = pt(ev),
       o = state.pdrag.o;
     if (state.pdrag.m === 'mv') {
       o.x = Math.round(state.pdrag.sx + q[0] - state.pdrag.ox);
       o.y = Math.round(state.pdrag.sy + q[1] - state.pdrag.oy);
-    } else {
+    } else if (state.pdrag.m === 'rot') {
       var a = Math.round(
         normDeg((Math.atan2(q[1] - state.pdrag.cy, q[0] - state.pdrag.cx) * 180) / Math.PI + 90)
       );
       o.r = Math.abs(a) < 4 ? 0 : a;
+    } else if (state.pdrag.m === 'rs-e' || state.pdrag.m === 'rs-w') {
+      var dx = q[0] - state.pdrag.ox,
+        dy = q[1] - state.pdrag.oy,
+        ldx = dx * Math.cos(state.pdrag.rad) + dy * Math.sin(state.pdrag.rad),
+        dir = state.pdrag.m === 'rs-e' ? 1 : -1;
+      if (state.pdrag.it.type === 'box') {
+        o.w = Math.round(state.pdrag.origBoxW + (ldx * 2 * dir) / state.pdrag.origScale);
+      } else {
+        var baseHalfW = Math.max(50, state.pdrag.origW / 2);
+        var scVal = Math.max(0.4, Math.min(2.5, state.pdrag.origScale * (1 + (ldx * dir) / baseHalfW)));
+        o.scale = Math.round(scVal * 100) / 100;
+      }
     }
-    draw(state.tpos);
+    pbDrawLimited(state.pdrag);
   });
   ['pointerup', 'pointercancel'].forEach(function (t) {
     cv.addEventListener(t, function () {

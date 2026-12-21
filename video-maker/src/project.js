@@ -66,6 +66,28 @@ async function saveProject() {
       scenes.push({
         kind: s.kind,
         label: s.label,
+        hd: s.hd,
+        brand: s.brand,
+        brandScale: s.brandScale,
+        titleScale: s.titleScale,
+        fontScale: s.fontScale,
+        headScale: s.headScale,
+        boxScale: s.boxScale,
+        titleColor: s.titleColor,
+        headColor: s.headColor,
+        brandColor: s.brandColor,
+        textColor: s.textColor,
+        bgc: s.bgc,
+        titleX: s.titleX,
+        titleY: s.titleY,
+        titleR: s.titleR,
+        headX: s.headX,
+        headY: s.headY,
+        headR: s.headR,
+        brandX: s.brandX,
+        brandY: s.brandY,
+        brandR: s.brandR,
+        lines: s.lines,
         bullets: s.bullets,
         f: s.f,
         si: s.si,
@@ -157,6 +179,32 @@ async function loadProject(j) {
     scs.push({
       kind: s.kind === 'q' || s.kind === 'a' ? s.kind : undefined,
       label: String(s.label || ''),
+      hd: s.hd,
+      brand: s.brand,
+      brandScale: +s.brandScale > 0 ? +s.brandScale : undefined,
+      titleScale: +s.titleScale > 0 ? +s.titleScale : undefined,
+      fontScale: +s.fontScale > 0 ? +s.fontScale : undefined,
+      headScale: +s.headScale > 0 ? +s.headScale : undefined,
+      boxScale: +s.boxScale > 0 ? +s.boxScale : undefined,
+      titleColor: s.titleColor,
+      headColor: s.headColor,
+      brandColor: s.brandColor,
+      textColor: s.textColor,
+      bgc: s.bgc,
+      titleX: +s.titleX || undefined,
+      titleY: +s.titleY || undefined,
+      titleR: +s.titleR || undefined,
+      headX: +s.headX || undefined,
+      headY: +s.headY || undefined,
+      headR: +s.headR || undefined,
+      brandX: +s.brandX || undefined,
+      brandY: +s.brandY || undefined,
+      brandR: +s.brandR || undefined,
+      lines: Array.isArray(s.lines)
+        ? s.lines.map(function (l) {
+            return l ? { x: +l.x || 0, y: +l.y || 0, w: +l.w || 400, h: +l.h || 4, r: +l.r || 0, color: l.color || '#e5a823' } : null;
+          }).filter(Boolean)
+        : undefined,
       bullets: bl,
       f:
         Array.isArray(s.f) && s.f.length === bl.length
@@ -177,7 +225,7 @@ async function loadProject(j) {
       op: +s.op || +(j.settings && j.settings.backgroundOpacity) || 30,
       pb: Array.isArray(s.pb)
         ? s.pb.map(function (p) {
-            return p ? { x: +p.x || 0, y: +p.y || 0, r: +p.r || 0 } : null;
+            return p ? { x: +p.x || 0, y: +p.y || 0, r: +p.r || 0, w: +p.w || 0, scale: +p.scale || 1, color: p.color, bgc: p.bgc } : null;
           })
         : undefined,
       gp: s.gp && +s.gp.z > 0 ? { cx: +s.gp.cx || 0.5, cy: +s.gp.cy || 0.5, z: +s.gp.z } : undefined,

@@ -9,7 +9,83 @@ import { bulletTime } from './util.js';
 
 export function pbGet(s, i) {
   s.pb = s.pb || [];
-  return (s.pb[i] = s.pb[i] || { x: 0, y: 0, r: 0 });
+  return (s.pb[i] = s.pb[i] || { x: 0, y: 0, r: 0, w: 0, scale: 1 });
+}
+
+export function pbGetItem(s, item) {
+  var type = typeof item === 'string' ? item : (item && item.type) || 'box';
+  if (type === 'brand') {
+    return {
+      get x() { return s.brandX || 0; },
+      set x(v) { s.brandX = v; },
+      get y() { return s.brandY || 0; },
+      set y(v) { s.brandY = v; },
+      get r() { return s.brandR || 0; },
+      set r(v) { s.brandR = v; },
+      get scale() { return s.brandScale || 1; },
+      set scale(v) { s.brandScale = v; },
+      get color() { return s.brandColor || '#6c7a9c'; },
+      set color(v) { s.brandColor = v; },
+      type: 'brand',
+    };
+  }
+  if (type === 'heading') {
+    return {
+      get x() { return s.headX || 0; },
+      set x(v) { s.headX = v; },
+      get y() { return s.headY || 0; },
+      set y(v) { s.headY = v; },
+      get r() { return s.headR || 0; },
+      set r(v) { s.headR = v; },
+      get scale() { return s.headScale || 1; },
+      set scale(v) { s.headScale = v; },
+      get color() { return s.headColor || '#e5a823'; },
+      set color(v) { s.headColor = v; },
+      type: 'heading',
+    };
+  }
+  if (type === 'title') {
+    return {
+      get x() { return s.titleX || 0; },
+      set x(v) { s.titleX = v; },
+      get y() { return s.titleY || 0; },
+      set y(v) { s.titleY = v; },
+      get r() { return s.titleR || 0; },
+      set r(v) { s.titleR = v; },
+      get scale() { return s.titleScale || 1; },
+      set scale(v) { s.titleScale = v; },
+      get color() { return s.titleColor || '#0b1740'; },
+      set color(v) { s.titleColor = v; },
+      type: 'title',
+    };
+  }
+  if (type === 'line') {
+    s.lines = s.lines || [];
+    var li = typeof item === 'object' && item.i !== undefined ? item.i : 0;
+    var ln = (s.lines[li] = s.lines[li] || { x: 0, y: 0, w: 400, h: 4, r: 0, color: '#e5a823' });
+    return {
+      get x() { return ln.x || 0; },
+      set x(v) { ln.x = v; },
+      get y() { return ln.y || 0; },
+      set y(v) { ln.y = v; },
+      get r() { return ln.r || 0; },
+      set r(v) { ln.r = v; },
+      get w() { return ln.w || 400; },
+      set w(v) { ln.w = v; },
+      get h() { return ln.h || 4; },
+      set h(v) { ln.h = v; },
+      get scale() { return (ln.w || 400) / 400; },
+      set scale(v) { ln.w = Math.round(v * 400); },
+      get color() { return ln.color || '#e5a823'; },
+      set color(v) { ln.color = v; },
+      type: 'line',
+      i: li,
+    };
+  }
+  var idx = typeof item === 'number' ? item : item && item.i !== undefined ? item.i : 0;
+  var pb = pbGet(s, idx);
+  if (!pb.color) pb.color = '#0b1740';
+  return pb;
 }
 
 export function setPsel(v) {
@@ -28,34 +104,68 @@ export function normDeg(a) {
   return a > 180 ? a - 360 : a;
 }
 
-/* Which point box (or the round rotate handle of the selected box) is under the preview point q? Boxes may be rotated. */
+/* Which element / point box (or the round rotate handle of the selected item) is under the preview point q? Items may be rotated. */
 export function pbHit(q) {
   if (!state.PBR || state.STEP !== 5 || state.playing || state.recording || state.editOn)
     return null;
   var s = state.PBR.s,
-    rs = state.PBR.r,
-    order = [],
-    i;
-  if (state.PSEL && state.PSEL.s === s && rs[state.PSEL.i]) order.push(state.PSEL.i);
-  for (i = rs.length - 1; i >= 0; i--)
-    if (rs[i] && i !== (state.PSEL && state.PSEL.s === s ? state.PSEL.i : -1)) order.push(i);
+    items = state.PBR.items ? state.PBR.items.slice(0) : [];
+  if (!items.length && state.PBR.r) {
+    state.PBR.r.forEach(function (r, i) {
+      if (r) items.push({ type: 'box', i: i, cx: r.cx, cy: r.cy, w: r.w, h: r.h });
+    });
+  }
+
+  var order = [];
+  if (state.PSEL && state.PSEL.s === s) {
+    for (var k = 0; k < items.length; k++) {
+      var it = items[k];
+      if (
+        (state.PSEL.type && it.type === state.PSEL.type && (it.type !== 'box' || it.i === state.PSEL.i)) ||
+        (!state.PSEL.type && it.type === 'box' && it.i === state.PSEL.i)
+      ) {
+        order.push(it);
+        break;
+      }
+    }
+  }
+  for (var k = items.length - 1; k >= 0; k--) {
+    if (order.indexOf(items[k]) < 0) order.push(items[k]);
+  }
+
   for (var n = 0; n < order.length; n++) {
-    i = order[n];
-    var r = rs[i],
-      o = (s.pb && s.pb[i]) || {},
+    var it = order[n],
+      o = pbGetItem(s, it),
       a = ((o.r || 0) * Math.PI) / 180,
-      dx = q[0] - (r.cx + (o.x || 0)),
-      dy = q[1] - (r.cy + (o.y || 0)),
-      lx = dx * Math.cos(a) + dy * Math.sin(a),
-      ly = -dx * Math.sin(a) + dy * Math.cos(a);
-    if (
+      centerCX = it.type === 'box' ? it.cx + (o.x || 0) : it.cx,
+      centerCY = it.type === 'box' ? it.cy + (o.y || 0) : it.cy,
+      /* Everything except lines is drawn enlarged by its Scale %, handles included. Undo that here. */
+      zs = it.type === 'line' ? 1 : o.scale || 1,
+      dx = q[0] - centerCX,
+      dy = q[1] - centerCY,
+      lx = (dx * Math.cos(a) + dy * Math.sin(a)) / zs,
+      ly = (-dx * Math.sin(a) + dy * Math.cos(a)) / zs;
+
+    var isCurSel =
       state.PSEL &&
       state.PSEL.s === s &&
-      state.PSEL.i === i &&
-      Math.hypot(lx, ly + r.h / 2 + 40) < 36
-    )
-      return { i: i, h: true };
-    if (Math.abs(lx) <= r.w / 2 && Math.abs(ly) <= r.h / 2) return { i: i };
+      ((state.PSEL.type && it.type === state.PSEL.type && (it.type !== 'box' || it.i === state.PSEL.i)) ||
+        (!state.PSEL.type && it.type === 'box' && it.i === state.PSEL.i));
+
+    if (isCurSel && Math.hypot(lx, ly + it.h / 2 + 36) < 32) {
+      return { item: it, i: it.i !== undefined ? it.i : 0, h: 'rot' };
+    }
+    /* render.js sets rsOk when the selected item can be resized from its side handles. */
+    var canRs = isCurSel && state.PBR.rsOk === true;
+    if (canRs && Math.hypot(lx - (it.w / 2 + 8), ly) < 24) {
+      return { item: it, i: it.i !== undefined ? it.i : 0, h: 'rs-e' };
+    }
+    if (canRs && Math.hypot(lx + (it.w / 2 + 8), ly) < 24) {
+      return { item: it, i: it.i !== undefined ? it.i : 0, h: 'rs-w' };
+    }
+    if (Math.abs(lx) <= it.w / 2 + 10 && Math.abs(ly) <= it.h / 2 + 10) {
+      return { item: it, i: it.i !== undefined ? it.i : 0, h: false };
+    }
   }
   return null;
 }
@@ -64,64 +174,124 @@ export function pbHit(q) {
 var moreOpen = new WeakSet();
 
 
-/* The "Move or rotate a box" chooser goes on the same line (line) as the other point box settings.
-   What is returned is the hint, or the position fields of the chosen box, to go underneath. */
+/* The "Move or rotate" chooser goes on the same line (line) as the other point box settings.
+   What is returned is the hint, or the position fields of the chosen element, to go underneath. */
 function boxCtl(s, i, line) {
   var nb = (/key takeaway/i.test(s.label) || s.kind === 'a') && s.bullets.length ? 1 : s.bullets.length,
     w = mk('div', '', 'pbctl'),
     top = line;
   top.appendChild(mk('span', 'Move or rotate'));
   var ps = document.createElement('select');
-  ps.setAttribute('aria-label', 'Choose a point box to move or rotate in scene ' + (i + 1));
-  var o0 = mk('option', 'Choose a box…');
+  ps.setAttribute('aria-label', 'Choose an element to move or rotate in scene ' + (i + 1));
+  var o0 = mk('option', 'Choose an element…');
   o0.value = '';
   ps.appendChild(o0);
+
+  var opT = mk('option', 'Scene Title ("' + (s.label || 'Title') + '")');
+  opT.value = 'title';
+  ps.appendChild(opT);
+
+  var hdText = (s.hd !== undefined && s.hd !== '') ? s.hd : ($('hd') ? $('hd').value : '');
+  if (hdText) {
+    var opH = mk('option', 'Top Heading ("' + hdText + '")');
+    opH.value = 'heading';
+    ps.appendChild(opH);
+  }
+
+  var brandText = (s && s.brand !== undefined && s.brand !== '') ? s.brand : (state.LAY && state.LAY.theme && state.LAY.theme.brand) || '';
+  if (brandText) {
+    var opB = mk('option', 'Brand / Subject ("' + brandText + '")');
+    opB.value = 'brand';
+    ps.appendChild(opB);
+  }
+
   for (var n = 0; n < nb; n++) {
-    var op = mk('option', 'Box ' + (n + 1));
-    op.value = n;
+    var op = mk('option', 'Point Box ' + (n + 1));
+    op.value = 'box:' + n;
     ps.appendChild(op);
   }
-  var on = !!(state.PSEL && state.PSEL.s === s && state.PSEL.i < nb);
-  ps.value = on ? String(state.PSEL.i) : '';
+
+  if (s.lines && s.lines.length) {
+    for (var li = 0; li < s.lines.length; li++) {
+      var ln = s.lines[li];
+      var deg = Math.round(normDeg(ln.r || 0));
+      var opL = mk('option', 'Line ' + (li + 1) + ' (' + deg + '°)');
+      opL.value = 'line:' + li;
+      ps.appendChild(opL);
+    }
+  }
+
+  var curSel = state.PSEL && state.PSEL.s === s ? state.PSEL : null;
+  var selVal = '';
+  if (curSel) {
+    if (curSel.type === 'title') selVal = 'title';
+    else if (curSel.type === 'heading') selVal = 'heading';
+    else if (curSel.type === 'brand') selVal = 'brand';
+    else if (curSel.type === 'line' && curSel.i !== undefined) selVal = 'line:' + curSel.i;
+    else if (curSel.i !== undefined) selVal = 'box:' + curSel.i;
+  }
+  ps.value = selVal;
   ps.onchange = function () {
     state.playing = false;
     stopAudio();
     $('play').textContent = 'Play';
     if (ps.value === '') setPsel(null);
-    else {
+    else if (ps.value === 'title') {
       state.MSEL = null;
-      setPsel({ s: s, i: +ps.value });
+      setPsel({ s: s, type: 'title' });
+      state.tpos = revealT(i);
+    } else if (ps.value === 'heading') {
+      state.MSEL = null;
+      setPsel({ s: s, type: 'heading' });
+      state.tpos = revealT(i);
+    } else if (ps.value === 'brand') {
+      state.MSEL = null;
+      setPsel({ s: s, type: 'brand' });
+      state.tpos = revealT(i);
+    } else if (ps.value.indexOf('box:') === 0) {
+      state.MSEL = null;
+      var bi = +ps.value.slice(4);
+      setPsel({ s: s, type: 'box', i: bi });
+      state.tpos = revealT(i);
+    } else if (ps.value.indexOf('line:') === 0) {
+      state.MSEL = null;
+      var lidx = +ps.value.slice(5);
+      setPsel({ s: s, type: 'line', i: lidx });
       state.tpos = revealT(i);
     }
     renderScenes();
     draw(state.tpos);
   };
   top.appendChild(ps);
-  if (!on) {
-    var h = mk('span', 'Choose a box here or click it on the preview. Drag to move it, or drag the round handle to rotate it.');
+
+  if (!curSel) {
+    var h = mk('span', 'Choose an element here or click it on the preview. Drag to move, or drag the round handle to rotate.');
     h.style.cssText = 'font-size:12px;color:var(--muted)';
     w.appendChild(h);
     return w;
   }
-  var o = pbGet(s, state.PSEL.i),
+
+  var o = pbGetItem(s, curSel),
     r = mk('div', '', 'row'),
     ins = {};
   r.style.alignItems = 'center';
   r.style.gap = '6px';
   function sync() {
-    ins.x.value = o.x;
-    ins.y.value = o.y;
-    ins.r.value = o.r;
+    ins.x.value = o.x || 0;
+    ins.y.value = o.y || 0;
+    ins.r.value = o.r || 0;
+    if (ins.w) ins.w.value = o.w || 0;
+    ins.scale.value = Math.round((o.scale || 1) * 100);
   }
   function ni(lab, key, aria) {
     var l = mk('label', lab, 'f'),
       x = document.createElement('input');
     l.style.cssText = 'flex-direction:row;align-items:center;gap:4px;white-space:nowrap;font-size:13px';
     x.type = 'number';
-    x.value = o[key];
+    x.value = o[key] || 0;
     x.style.width = '64px';
     x.style.padding = '4px 6px';
-    x.setAttribute('aria-label', aria + ' of box ' + (state.PSEL.i + 1));
+    x.setAttribute('aria-label', aria);
     x.oninput = function () {
       o[key] = parseFloat(x.value) || 0;
       draw(state.tpos);
@@ -130,30 +300,104 @@ function boxCtl(s, i, line) {
     ins[key] = x;
     return l;
   }
+  r.appendChild(ni('X', 'x', 'Horizontal offset'));
+  r.appendChild(ni('Y', 'y', 'Vertical offset'));
+  r.appendChild(ni('Angle', 'r', 'Angle in degrees'));
+  if (curSel.type === 'box' || !curSel.type) {
+    r.appendChild(ni('Width ±', 'w', 'Width adjustment in pixels'));
+  }
+  if (curSel.type === 'line') {
+    r.appendChild(ni('Length', 'w', 'Line length in pixels'));
+    r.appendChild(ni('Thick', 'h', 'Line thickness in pixels'));
+  } else {
+    var sl = mk('label', 'Scale %', 'f');
+    sl.style.cssText = 'flex-direction:row;align-items:center;gap:4px;white-space:nowrap;font-size:13px';
+    var sx = document.createElement('input');
+    sx.type = 'number';
+    sx.min = '40';
+    sx.max = '200';
+    sx.step = '5';
+    sx.value = String(Math.round((o.scale || 1) * 100));
+    sx.style.width = '64px';
+    sx.style.padding = '4px 6px';
+    sx.setAttribute('aria-label', 'Scale in percent');
+    sx.oninput = function () {
+      o.scale = Math.max(0.2, (parseFloat(sx.value) || 100) / 100);
+      draw(state.tpos);
+    };
+    sl.appendChild(sx);
+    ins.scale = sx;
+    r.appendChild(sl);
+  }
+
+  // Font Color / Line Color
+  var clabel = mk('label', curSel.type === 'line' ? 'Line Color' : 'Font Color', 'f');
+  clabel.style.cssText = 'flex-direction:row;align-items:center;gap:4px;white-space:nowrap;font-size:13px';
+  var cin = document.createElement('input');
+  cin.type = 'color';
+  cin.value = o.color || (curSel.type === 'brand' ? '#6c7a9c' : (curSel.type === 'heading' ? '#e5a823' : '#0b1740'));
+  cin.style.cssText = 'width:32px;height:28px;padding:0;border:1px solid var(--line);border-radius:4px;cursor:pointer';
+  cin.setAttribute('aria-label', 'Color of selected element');
+  cin.oninput = function () {
+    o.color = cin.value;
+    draw(state.tpos);
+  };
+  clabel.appendChild(cin);
+  r.appendChild(clabel);
+
+  // Box background color (if point box)
+  if (curSel.type === 'box' || !curSel.type) {
+    var bgclabel = mk('label', 'Box BG', 'f');
+    bgclabel.style.cssText = 'flex-direction:row;align-items:center;gap:4px;white-space:nowrap;font-size:13px';
+    var bgcin = document.createElement('input');
+    bgcin.type = 'color';
+    bgcin.value = o.bgc || '#ffffff';
+    bgcin.style.cssText = 'width:32px;height:28px;padding:0;border:1px solid var(--line);border-radius:4px;cursor:pointer';
+    bgcin.setAttribute('aria-label', 'Box background color');
+    bgcin.oninput = function () {
+      o.bgc = bgcin.value;
+      draw(state.tpos);
+    };
+    bgclabel.appendChild(bgcin);
+    r.appendChild(bgclabel);
+  }
+
+  // Delete button for line
+  if (curSel.type === 'line') {
+    var delBtn = mk('button', 'Delete Line');
+    delBtn.type = 'button';
+    delBtn.style.cssText = 'color:#e11d48;padding:2px 8px;font-size:12px;cursor:pointer';
+    delBtn.onclick = function () {
+      if (s.lines && curSel.i !== undefined) {
+        s.lines.splice(curSel.i, 1);
+        setPsel(null);
+        renderScenes();
+        draw(state.tpos);
+      }
+    };
+    r.appendChild(delBtn);
+  }
   [
-    ni('X', 'x', 'Horizontal offset'),
-    ni('Y', 'y', 'Vertical offset'),
-    ni('Angle', 'r', 'Angle'),
-  ].forEach(function (x) {
-    r.appendChild(x);
-  });
-  [
-    ['←', -10, 0, 0, 'Move left'],
-    ['→', 10, 0, 0, 'Move right'],
-    ['↑', 0, -10, 0, 'Move up'],
-    ['↓', 0, 10, 0, 'Move down'],
-    ['⟲', 0, 0, -5, 'Rotate 5° anticlockwise'],
-    ['⟳', 0, 0, 5, 'Rotate 5° clockwise'],
+    ['←', -10, 0, 0, 0, 0, 'Move left 10px'],
+    ['→', 10, 0, 0, 0, 0, 'Move right 10px'],
+    ['↑', 0, -10, 0, 0, 0, 'Move up 10px'],
+    ['↓', 0, 10, 0, 0, 0, 'Move down 10px'],
+    ['⟲', 0, 0, -5, 0, 0, 'Rotate 5° anticlockwise'],
+    ['⟳', 0, 0, 5, 0, 0, 'Rotate 5° clockwise'],
+    ['＋', 0, 0, 0, 0, 0.05, 'Scale up 5%'],
+    ['－', 0, 0, 0, 0, -0.05, 'Scale down 5%'],
   ].forEach(function (a) {
     var b = mk('button', a[0]);
     b.type = 'button';
-    b.title = a[4];
-    b.setAttribute('aria-label', a[4]);
+    b.title = a[6];
+    b.setAttribute('aria-label', a[6]);
     b.style.padding = '2px 7px';
     b.onclick = function () {
-      o.x += a[1];
-      o.y += a[2];
-      o.r = Math.round(normDeg(o.r + a[3]));
+      o.x = (o.x || 0) + a[1];
+      o.y = (o.y || 0) + a[2];
+      o.r = Math.round(normDeg((o.r || 0) + a[3]));
+      if (ins.w) o.w = (o.w || 0) + a[4];
+      o.scale = Math.max(0.2, Math.round(((o.scale || 1) + a[5]) * 100) / 100);
       sync();
       draw(state.tpos);
     };
@@ -161,11 +405,13 @@ function boxCtl(s, i, line) {
   });
   var rs = mk('button', 'Reset');
   rs.type = 'button';
-  rs.title = 'Put this box back in its automatic position';
+  rs.title = 'Put this element back in its automatic position and size';
   rs.onclick = function () {
     o.x = 0;
     o.y = 0;
     o.r = 0;
+    if (ins.w) o.w = 0;
+    o.scale = 1;
     sync();
     draw(state.tpos);
   };
@@ -502,6 +748,172 @@ function sharedRow(s, i) {
   return w;
 }
 
+function fontAndSizeControls(s) {
+  var frow = mk('div', '', 'row');
+  frow.style.cssText = 'align-items:center;gap:12px;margin:2px 0 6px;flex-wrap:wrap';
+
+  function slider(label, min, max, val, onval) {
+    var l = mk('label', '', 'f');
+    l.style.cssText = 'flex-direction:row;align-items:center;gap:6px;font-size:13px;white-space:nowrap';
+    l.appendChild(mk('span', label));
+    var inp = document.createElement('input');
+    inp.type = 'range';
+    inp.min = String(min);
+    inp.max = String(max);
+    inp.step = '5';
+    inp.value = String(val);
+    inp.style.width = '88px';
+    var vspan = mk('span', val + '%');
+    vspan.style.minWidth = '36px';
+    inp.oninput = function () {
+      vspan.textContent = inp.value + '%';
+      onval(+inp.value / 100);
+      draw(state.tpos);
+    };
+    l.appendChild(inp);
+    l.appendChild(vspan);
+    return l;
+  }
+
+  frow.appendChild(
+    slider('Title size:', 50, 200, Math.round((s.titleScale || 1) * 100), function (v) {
+      s.titleScale = v;
+    })
+  );
+  frow.appendChild(
+    slider('Points text size:', 50, 200, Math.round((s.fontScale || 1) * 100), function (v) {
+      s.fontScale = v;
+    })
+  );
+  frow.appendChild(
+    slider('Box width:', 50, 160, Math.round((s.boxScale || 1) * 100), function (v) {
+      s.boxScale = v;
+    })
+  );
+  frow.appendChild(
+    slider('Heading size:', 50, 200, Math.round((s.headScale || 1) * 100), function (v) {
+      s.headScale = v;
+    })
+  );
+
+  var bgRow = mk('label', '', 'f');
+  bgRow.style.cssText = 'flex-direction:row;align-items:center;gap:6px;font-size:13px;white-space:nowrap';
+  bgRow.appendChild(mk('span', 'Scene BG:'));
+  var bgIn = document.createElement('input');
+  bgIn.type = 'color';
+  bgIn.value = s.bgc || state.LAY.bg || '#ffffff';
+  bgIn.style.cssText = 'width:32px;height:28px;padding:0;border:1px solid var(--line);border-radius:4px;cursor:pointer';
+  bgIn.oninput = function () {
+    s.bgc = bgIn.value;
+    draw(state.tpos);
+  };
+  bgRow.appendChild(bgIn);
+  var rstBg = mk('button', 'Reset');
+  rstBg.type = 'button';
+  rstBg.style.padding = '2px 6px';
+  rstBg.onclick = function () {
+    delete s.bgc;
+    bgIn.value = state.LAY.bg || '#ffffff';
+    draw(state.tpos);
+  };
+  bgRow.appendChild(rstBg);
+  frow.appendChild(bgRow);
+
+  return frow;
+}
+
+var globalSettingsOpen = true;
+/* The gold underline checkbox (#stl) lives in index.html; keep its label so it survives re-renders. */
+var stlLabel = null;
+/* Scenes whose body is collapsed (shown as "+"). */
+var collapsedScenes = new WeakSet();
+
+function renderGlobalSceneHeaders() {
+  var f = $('scf');
+  if (!f) return;
+  if (!stlLabel && $('stl')) stlLabel = $('stl').parentNode;
+  f.textContent = '';
+
+  var det = document.createElement('details');
+  det.className = 'sc-global-details';
+  det.open = globalSettingsOpen;
+  det.style.cssText =
+    'width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;margin:8px 0;overflow:hidden';
+  det.ontoggle = function () {
+    globalSettingsOpen = det.open;
+  };
+
+  var sum = document.createElement('summary');
+  sum.style.cssText =
+    'padding:10px 14px;cursor:pointer;font-weight:600;font-size:13px;display:flex;align-items:center;justify-content:space-between;user-select:none;color:var(--text)';
+  var stitle = mk('span', 'Global Scene Settings (Brand, Top Heading, Page Color, Gold Underline)');
+  var shint = mk('span', 'Collapse / Expand');
+  shint.style.cssText = 'font-size:11px;color:var(--muted);font-weight:normal';
+  sum.appendChild(stitle);
+  sum.appendChild(shint);
+  det.appendChild(sum);
+
+  var gwrap = mk('div', '', 'row');
+  gwrap.style.cssText = 'align-items:center;gap:16px;padding:6px 14px 12px;flex-wrap:wrap';
+
+  var bl = mk('label', '', 'f');
+  bl.style.cssText = 'flex:1 1 200px;font-size:13px;gap:3px';
+  var bspan = mk('span', 'Subject / Brand name (top of scenes & card):');
+  bspan.style.cssText = 'font-size:12px;color:var(--muted);font-weight:600';
+  bl.appendChild(bspan);
+  var bin = document.createElement('input');
+  bin.type = 'text';
+  bin.value = (state.LAY && state.LAY.theme && state.LAY.theme.brand) || '';
+  bin.placeholder = 'e.g. SPBASIC LESSONS';
+  bin.setAttribute('aria-label', 'Subject or brand name');
+  bin.oninput = function () {
+    if (state.LAY && state.LAY.theme) {
+      state.LAY.theme.brand = bin.value;
+      draw(state.tpos);
+    }
+  };
+  bl.appendChild(bin);
+
+  var hl = mk('label', '', 'f');
+  hl.style.cssText = 'flex:1 1 240px;font-size:13px;gap:3px';
+  var hspan = mk('span', 'Global Top Heading (shown on every scene):');
+  hspan.style.cssText = 'font-size:12px;color:var(--muted);font-weight:600';
+  hl.appendChild(hspan);
+  var hin = document.createElement('input');
+  hin.type = 'text';
+  hin.value = $('hd') ? $('hd').value : '';
+  hin.placeholder = 'e.g. LESSON 1 · FRACTIONS';
+  hin.setAttribute('aria-label', 'Global top heading');
+  hin.oninput = function () {
+    if ($('hd')) $('hd').value = hin.value;
+    draw(state.tpos);
+  };
+  hl.appendChild(hin);
+
+  var pgl = mk('label', '', 'f');
+  pgl.style.cssText = 'flex:0 0 auto;font-size:13px;gap:3px';
+  var pgspan = mk('span', 'Global Page Color:');
+  pgspan.style.cssText = 'font-size:12px;color:var(--muted);font-weight:600';
+  pgl.appendChild(pgspan);
+  var pgin = document.createElement('input');
+  pgin.type = 'color';
+  pgin.value = state.LAY.bg || '#ffffff';
+  pgin.style.cssText = 'width:36px;height:32px;padding:0;border:1px solid var(--line);border-radius:4px;cursor:pointer';
+  pgin.setAttribute('aria-label', 'Global page background color');
+  pgin.oninput = function () {
+    state.LAY.bg = pgin.value;
+    draw(state.tpos);
+  };
+  pgl.appendChild(pgin);
+
+  gwrap.appendChild(bl);
+  gwrap.appendChild(hl);
+  gwrap.appendChild(pgl);
+  if (stlLabel) gwrap.appendChild(stlLabel);
+  det.appendChild(gwrap);
+  f.appendChild(det);
+}
+
 export function renderScenes() {
   var box = $('sc');
   box.textContent = '';
@@ -519,17 +931,38 @@ export function renderScenes() {
     cv.style.touchAction = '';
     cv.style.cursor = '';
   }
+  renderGlobalSceneHeaders();
   renderCardVideo();
   state.SC.forEach(function (s, i) {
     var d = document.createElement('div');
     d.className = 'sc';
+    var body = document.createElement('div');
+    body.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+    var collapsed = collapsedScenes.has(s);
+    body.style.display = collapsed ? 'none' : 'flex';
+    var tg = document.createElement('button');
+    tg.type = 'button';
+    tg.textContent = collapsed ? '+' : '−';
+    tg.title = 'Collapse or expand this scene';
+    tg.setAttribute('aria-label', 'Collapse or expand scene ' + (i + 1));
+    tg.setAttribute('aria-expanded', String(!collapsed));
+    tg.style.cssText = 'min-width:26px;font-weight:700';
+    tg.onclick = function () {
+      collapsed = !collapsed;
+      body.style.display = collapsed ? 'none' : 'flex';
+      if (collapsed) collapsedScenes.add(s);
+      else collapsedScenes.delete(s);
+      tg.textContent = collapsed ? '+' : '−';
+      tg.setAttribute('aria-expanded', String(!collapsed));
+    };
     var h = document.createElement('div');
     h.className = 'h';
     h.style.flexWrap = 'wrap';
     var li = document.createElement('input');
     li.type = 'text';
     li.value = s.label;
-    li.style.flex = '1 1 150px';
+    li.placeholder = 'Scene ' + (i + 1) + ' Title';
+    li.style.flex = '0 1 150px';
     li.style.minWidth = '0';
     li.setAttribute('aria-label', 'Scene ' + (i + 1) + ' title');
     li.oninput = function () {
@@ -585,9 +1018,29 @@ export function renderScenes() {
       renderScenes();
       draw(state.tpos);
     };
-    [li, a, ts, b, te, pv, rm].forEach(function (x) {
+    [tg, li, a, ts, b, te, pv, rm].forEach(function (x) {
       h.appendChild(x);
     });
+
+    var hdRow = document.createElement('div');
+    hdRow.className = 'row';
+    hdRow.style.cssText = 'align-items:center;gap:8px;margin:2px 0';
+    var hdLbl = document.createElement('span');
+    hdLbl.textContent = 'Top Heading:';
+    hdLbl.style.cssText = 'font-size:12px;color:var(--muted);white-space:nowrap';
+    var hdi = document.createElement('input');
+    hdi.type = 'text';
+    hdi.value = s.hd !== undefined ? s.hd : '';
+    hdi.placeholder = 'Default: ' + (($('hd') && $('hd').value) || 'Lesson Heading');
+    hdi.title = 'Custom top heading for this scene (leave blank to use the global heading)';
+    hdi.style.cssText = 'flex:1 1 180px;max-width:75%;font-size:13px;padding:4px 8px';
+    hdi.oninput = function () {
+      s.hd = hdi.value;
+      draw(state.tpos);
+    };
+    hdRow.appendChild(hdLbl);
+    hdRow.appendChild(hdi);
+
     var ta = document.createElement('textarea');
     ta.rows = Math.min(7, s.bullets.length + 1);
     ta.value = s.bullets.join('\n');
@@ -665,6 +1118,21 @@ export function renderScenes() {
     [bl, bsel, bc, nl].forEach(function (x) {
       op.appendChild(x);
     });
+
+    var addLineBtn = mk('button', '+ Line');
+    addLineBtn.type = 'button';
+    addLineBtn.title = 'Add a line to scene ' + (i + 1) + ' (drag on preview to move or rotate)';
+    addLineBtn.style.padding = '2px 9px';
+    addLineBtn.onclick = function () {
+      s.lines = s.lines || [];
+      s.lines.push({ x: 0, y: 0, w: 400, h: 4, r: 0, color: state.GOLD || '#e5a823' });
+      setPsel({ s: s, type: 'line', i: s.lines.length - 1 });
+      state.tpos = revealT(i);
+      renderScenes();
+      draw(state.tpos);
+    };
+    op.appendChild(addLineBtn);
+
     var bctl = boxCtl(s, i, op);
     var lab = document.createElement('label');
     lab.className = 'f';
@@ -782,9 +1250,12 @@ export function renderScenes() {
     inner.style.cssText = 'display:flex;flex-direction:column;gap:6px';
     det.appendChild(inner);
     d.appendChild(h);
-    if (qh) d.appendChild(qh);
-    d.appendChild(ta);
-    d.appendChild(det);
+    d.appendChild(body);
+    body.appendChild(hdRow);
+    if (qh) body.appendChild(qh);
+    body.appendChild(ta);
+    body.appendChild(det);
+    inner.appendChild(fontAndSizeControls(s));
     inner.appendChild(op);
     inner.appendChild(bctl);
     var shr = sharedRow(s, i);

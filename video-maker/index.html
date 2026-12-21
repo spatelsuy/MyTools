@@ -173,7 +173,8 @@
     <li>Rebuilding or loading new audio resets the times and removes scene images.</li>
   </ul>
   <hr class="wide" style="width:100%;border:0;border-top:1px solid var(--line);margin:0">
-  <div class="wide row" style="align-items:center;gap:24px"><label style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input id="stl" type="checkbox" checked>Show the gold underline below each scene title</label><div id="scf" style="display:contents"></div></div>
+  <div id="stlhold" class="wide"><label style="display:flex;gap:6px;align-items:center;white-space:nowrap;font-size:13px"><input id="stl" type="checkbox" checked>Show the gold underline below each scene title</label></div>
+  <div class="wide row" id="scf" style="flex-direction:column;width:100%"></div>
   <div class="wide row" id="sc" style="flex-direction:column"></div>
 </section>
 

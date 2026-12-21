@@ -338,7 +338,8 @@ export function numIn(val, dis, tip, aria, fn) {
   x.type = 'number';
   x.step = '0.1';
   x.min = '0';
-  x.style.width = '84px';
+  x.style.width = '47px';
+  x.style.padding = '4px 6px';
   x.value = val.toFixed(1);
   x.disabled = dis;
   x.title = tip;

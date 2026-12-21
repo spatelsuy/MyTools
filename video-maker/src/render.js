@@ -91,8 +91,11 @@ function bars() {
   ctx.fillRect(0, state.H - 10 * k, state.W, 10 * k);
 }
 
-function head(B) {
-  txt(state.LAY.theme.brand, state.W / 2, B.by, B.bs, state.GREY);
+function head(B, sc) {
+  var brandText = (sc && sc.brand !== undefined && sc.brand !== '') ? sc.brand : (state.LAY && state.LAY.theme && state.LAY.theme.brand) || '';
+  if (!brandText) return;
+  var bs = B.bs * ((sc && sc.brandScale) || 1);
+  txt(brandText, state.W / 2, B.by, bs, state.GREY);
   ctx.fillStyle = state.GOLD;
   var w = 486 * B.k;
   ctx.fillRect(state.W / 2 - w / 2, B.by + 38 * B.k, w, 4 * B.k);
@@ -366,70 +369,189 @@ function mediaOutline(s) {
 
 /* Point boxes can be moved and rotated: each box has an offset {x,y,r} (pixels, degrees) from its automatic position. */
 function pbT(o, cx, cy) {
-  if (o && (o.x || o.y || o.r)) {
+  if (o && (o.x || o.y || o.r || (o.scale && o.scale !== 1))) {
     ctx.translate(cx + (o.x || 0), cy + (o.y || 0));
     ctx.rotate(((o.r || 0) * Math.PI) / 180);
+    if (o.scale && o.scale !== 1) ctx.scale(o.scale, o.scale);
     ctx.translate(-cx, -cy);
   }
 }
 
-function pbOutline(sc, i, cx, cy, w, h) {
-  if (
-    state.PSEL &&
-    state.PSEL.s === sc &&
-    state.PSEL.i === i &&
-    !state.playing &&
-    !state.recording &&
-    state.STEP === 5
-  ) {
+/* Selection outline of an item (called with the item's own move / rotate / scale already applied to ctx).
+   canRs = the layout lets this item be resized from its side handles (Key Takeaway, quiz boxes and lines: no).
+   Dragging is kept on the card (see canvas-input.js), so the outline is always blue; the side handles
+   (two-sided arrow cursor) are only drawn when resizing is possible. */
+function pbItemOutline(sc, selKey, cx, cy, w, h, canRs) {
+  var isSel = false;
+  if (state.PSEL && state.PSEL.s === sc && !state.playing && !state.recording && state.STEP === 5) {
+    if (typeof selKey === 'number') {
+      isSel = (state.PSEL.type === 'box' || !state.PSEL.type) && state.PSEL.i === selKey;
+    } else {
+      isSel = state.PSEL.type === selKey;
+    }
+  }
+  if (isSel) {
+    var ok = !!canRs;
+    if (state.PBR) state.PBR.rsOk = ok;
     ctx.save();
+    var oc = '#2d7bff';
     ctx.setLineDash([10, 8]);
-    ctx.strokeStyle = '#2d7bff';
+    ctx.strokeStyle = oc;
     ctx.lineWidth = 4;
     ctx.strokeRect(cx - w / 2 - 8, cy - h / 2 - 8, w + 16, h + 16);
     ctx.setLineDash([]);
     ctx.beginPath();
     ctx.moveTo(cx, cy - h / 2 - 8);
-    ctx.lineTo(cx, cy - h / 2 - 40);
+    ctx.lineTo(cx, cy - h / 2 - 36);
     ctx.stroke();
-    ctx.fillStyle = '#2d7bff';
+    ctx.fillStyle = oc;
     ctx.beginPath();
-    ctx.arc(cx, cy - h / 2 - 40, 22, 0, 7);
+    ctx.arc(cx, cy - h / 2 - 36, 18, 0, 7);
     ctx.fill();
+    if (ok) {
+      var hs = 18;
+      ctx.fillRect(cx + w / 2 + 8 - hs / 2, cy - hs / 2, hs, hs);
+      ctx.fillRect(cx - w / 2 - 8 - hs / 2, cy - hs / 2, hs, hs);
+    }
     ctx.restore();
   }
 }
 
 function scene(sc, u, d, us) {
-  state.PBR = { s: sc, r: [] };
+  state.PBR = { s: sc, items: [], r: [] };
   var B = sceneBox(),
     k = B.k;
   ctx.save();
+  if (sc.bgc) {
+    ctx.fillStyle = sc.bgc;
+    ctx.fillRect(0, 0, state.W, state.H);
+  }
   ctx.globalAlpha = cl(u / 0.3) * cl((d - u) / 0.3);
   bgDraw(sc, u, d, us + u);
   ctx.translate((1 - oc(cl(u / 0.4))) * 40 * k, 0);
   var SO = state.LAY.scene || {};
   if (SO.bars !== false) bars();
-  if (SO.brand !== false) head(B);
-  fitTxt($('hd').value, state.W / 2, B.ty, state.W * 0.9, B.ts, state.GOLD);
-  fitTxt(sc.label, state.W / 2, B.ly, state.W * 0.85, B.ls, state.NAVY);
+
+  // Base auto layout anchors (independent of custom drag offsets)
+  var brandText = (sc && sc.brand !== undefined && sc.brand !== '') ? sc.brand : (state.LAY && state.LAY.theme && state.LAY.theme.brand) || '';
+  var brandSize = B.bs * ((sc && sc.brandScale) || 1);
+  var baseBrandY = B.by;
+  var brandY = baseBrandY + (sc.brandY || 0);
+  var brandX = state.W / 2 + (sc.brandX || 0);
+
+  var hdText = (sc.hd !== undefined && sc.hd !== '') ? sc.hd : ($('hd') ? $('hd').value : '');
+  var hdSize = B.ts * (sc.headScale || 1);
+  var baseHeadY = (SO.brand !== false && brandText) ? Math.max(B.ty, baseBrandY + brandSize / 2 + hdSize / 2 + 14 * k) : B.ty;
+  var headY = baseHeadY + (sc.headY || 0);
+  var headX = state.W / 2 + (sc.headX || 0);
+
+  var titleSize = B.ls * (sc.titleScale || 1);
+  var baseTitleY = hdText ? Math.max(B.ly, baseHeadY + hdSize / 2 + titleSize / 2 + 16 * k) : B.ly;
+  var titleY = baseTitleY + (sc.titleY || 0);
+  var titleX = state.W / 2 + (sc.titleX || 0);
+
+  // 1. Brand / Subject (no underscore)
+  if (SO.brand !== false && brandText) {
+    ctx.font = 'bold ' + brandSize + 'px ' + state.FONT;
+    var bw = Math.min(state.W * 0.9, ctx.measureText(brandText).width + 50 * k),
+      bh = brandSize * 1.4 + 40 * k;
+    state.PBR.items.push({ type: 'brand', label: 'Brand / Subject', cx: brandX, cy: brandY, w: bw, h: bh });
+
+    ctx.save();
+    if (sc.brandX || sc.brandY || sc.brandR || (sc.brandScale && sc.brandScale !== 1)) {
+      ctx.translate(brandX, brandY);
+      if (sc.brandR) ctx.rotate((sc.brandR * Math.PI) / 180);
+      if (sc.brandScale && sc.brandScale !== 1) ctx.scale(sc.brandScale, sc.brandScale);
+      ctx.translate(-brandX, -brandY);
+    }
+    txt(brandText, brandX, brandY, brandSize, sc.brandColor || state.GREY);
+    pbItemOutline(sc, 'brand', brandX, brandY, bw, bh, true);
+    ctx.restore();
+  }
+
+  // 2. Top Heading
+  if (hdText) {
+    ctx.font = 'bold ' + hdSize + 'px ' + state.FONT;
+    var hw = Math.min(state.W * 0.9, ctx.measureText(hdText).width + 50 * k),
+      hh = hdSize * 1.4 + 12 * k;
+    state.PBR.items.push({ type: 'heading', label: 'Top Heading', cx: headX, cy: headY, w: hw, h: hh });
+
+    ctx.save();
+    if (sc.headX || sc.headY || sc.headR || (sc.headScale && sc.headScale !== 1)) {
+      ctx.translate(headX, headY);
+      if (sc.headR) ctx.rotate((sc.headR * Math.PI) / 180);
+      if (sc.headScale && sc.headScale !== 1) ctx.scale(sc.headScale, sc.headScale);
+      ctx.translate(-headX, -headY);
+    }
+    fitTxt(hdText, headX, headY, state.W * 0.9, hdSize, sc.headColor || state.GOLD);
+    pbItemOutline(sc, 'heading', headX, headY, hw, hh, true);
+    ctx.restore();
+  }
+
+  // 3. Scene Title
+  ctx.font = 'bold ' + titleSize + 'px ' + state.FONT;
+  var tw = Math.min(state.W * 0.88, ctx.measureText(sc.label).width + 60 * k),
+    th = titleSize * 1.3 + 14 * k;
+  state.PBR.items.push({ type: 'title', label: 'Scene Title', cx: titleX, cy: titleY, w: tw, h: th });
+
+  ctx.save();
+  if (sc.titleX || sc.titleY || sc.titleR || (sc.titleScale && sc.titleScale !== 1)) {
+    ctx.translate(titleX, titleY);
+    if (sc.titleR) ctx.rotate((sc.titleR * Math.PI) / 180);
+    if (sc.titleScale && sc.titleScale !== 1) ctx.scale(sc.titleScale, sc.titleScale);
+    ctx.translate(-titleX, -titleY);
+  }
+  fitTxt(sc.label, titleX, titleY, state.W * 0.85, titleSize, sc.titleColor || state.NAVY);
+  pbItemOutline(sc, 'title', titleX, titleY, tw, th, true);
+  ctx.restore();
+
+  // 4. Gold Underline bar
+  var underY = titleY + titleSize / 2 + 14 * k;
   if ($('stl').checked) {
     ctx.fillStyle = state.GOLD;
     var uw = 300 * k * oc(cl((u - 0.1) / 0.6));
-    ctx.fillRect(state.W / 2 - uw / 2, B.uy, uw, 6 * k);
+    ctx.fillRect(titleX - uw / 2, underY, uw, 6 * k);
   }
+
+  var baseUnderY = baseTitleY + titleSize / 2 + 14 * k;
+  var dynamicTop = Math.max(B.top, baseUnderY + 24 * k);
+
+  // 5. Custom Lines (horizontal, vertical, rotated)
+  if (sc.lines && sc.lines.length) {
+    sc.lines.forEach(function (ln, li) {
+      var cx = state.W / 2 + (ln.x || 0),
+        cy = state.H / 2 + (ln.y || 0),
+        len = ln.w || 400,
+        th = ln.h || 4,
+        rot = ln.r || 0,
+        col = ln.color || state.GOLD;
+
+      state.PBR.items.push({ type: 'line', i: li, label: 'Line ' + (li + 1), cx: cx, cy: cy, w: len, h: Math.max(24, th) });
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (rot) ctx.rotate((rot * Math.PI) / 180);
+      ctx.fillStyle = col;
+      ctx.fillRect(-len / 2, -th / 2, len, th);
+      pbItemOutline(sc, 'line:' + li, 0, 0, len, Math.max(24, th));
+      ctx.restore();
+    });
+  }
+
   var bs = sc.bullets;
   if (sc.kind === 'q' || sc.kind === 'a') {
-    drawQuiz(sc, u, d, us, B, { pbT: pbT, pbOutline: pbOutline });
+    drawQuiz(sc, u, d, us, B, { pbT: pbT, pbOutline: pbItemOutline });
   } else if (/key takeaway/i.test(sc.label) && bs.length) {
     var msg = bs[0],
-      BW = Math.min(state.W * 0.86, 900 * B.sx),
-      f = wrapFit(msg, BW - 120 * k, B.bot - B.top - 260 * k, 76 * k, 36 * k, 1.3),
+      fontScale = sc.fontScale || 1,
+      boxScale = sc.boxScale || 1,
+      BW = Math.min(state.W * 0.94, Math.max(200 * k, 900 * B.sx * boxScale)),
+      f = wrapFit(msg, BW - 120 * k, B.bot - B.top - 260 * k, 76 * k * fontScale, 36 * k * fontScale, 1.3),
       bh = f.L.length * f.lh + 260 * k,
       cy = (B.top + B.bot) / 2,
       bp = ob(cl(u / 0.7)),
       o0 = sc.pb && sc.pb[0];
-    state.PBR.r[0] = { cx: state.W / 2, cy: cy, w: BW, h: bh };
+    state.PBR.items.push({ type: 'box', i: 0, label: 'Key Takeaway', cx: state.W / 2, cy: cy, w: BW, h: bh });
     ctx.save();
     pbT(o0, state.W / 2, cy);
     ctx.save();
@@ -442,7 +564,7 @@ function scene(sc, u, d, us) {
     rr(-BW / 2, -bh / 2, BW, bh, 60 * k);
     ctx.fill();
     ctx.restore();
-    txt('KEY TAKEAWAY', state.W / 2, cy - bh / 2 + 95 * k, 48 * k, state.YEL, cl((u - 0.6) / 0.4));
+    txt('KEY TAKEAWAY', state.W / 2, cy - bh / 2 + 95 * k, 48 * k * fontScale, state.YEL, cl((u - 0.6) / 0.4));
     var n = msg.split(' ').length,
       shown = Math.ceil(n * cl((u - 0.9) / Math.max(1.5, Math.min(d * 0.6, n * 0.3)))),
       cnt = 0;
@@ -463,14 +585,17 @@ function scene(sc, u, d, us) {
         );
     });
     ctx.restore();
-    pbOutline(sc, 0, state.W / 2, cy, BW, bh);
+    pbItemOutline(sc, 0, state.W / 2, cy, BW, bh);
     ctx.restore();
   } else {
     var cols = B.cols === 2 && bs.length > 3 ? 2 : 1,
       gap = 24 * k,
-      CW = cols === 2 ? B.cw : Math.min(state.W - 2 * B.x0, B.cw * (B.cols === 2 ? 1.6 : 1)),
-      X0 = cols === 2 ? B.x0 : (state.W - CW) / 2,
-      fs = B.f0,
+      boxScale = sc.boxScale || 1,
+      baseCW = cols === 2 ? B.cw : Math.min(state.W - 2 * B.x0, B.cw * (B.cols === 2 ? 1.6 : 1)),
+      CW = Math.max(120 * k, Math.min(state.W - 40 * k, baseCW * boxScale)),
+      X0 = cols === 2 ? (state.W - (CW * 2 + 40 * B.sx)) / 2 : (state.W - CW) / 2,
+      fontScale = sc.fontScale || 1,
+      fs = B.f0 * fontScale,
       lay,
       pad = 27 * k,
       AH = B.bot - B.top,
@@ -479,28 +604,37 @@ function scene(sc, u, d, us) {
     for (;;) {
       ctx.font = 'bold ' + fs + 'px ' + state.FONT;
       lay = bs.map(function (b) {
-        var L = wrap(b, CW - (sc.num === false ? 100 : 190) * k);
-        return { L: L, h: L.length * fs * 1.28 + pad * 2 };
+        var L = wrap(b, Math.max(60 * k, CW - (sc.num === false ? 100 : 190) * k));
+        return { L: L, h: L.length * fs * 1.28 + pad * 2, bw: CW };
       });
       var ch = [0, 0];
       lay.forEach(function (l, i) {
         ch[Math.floor(i / per)] += l.h + gap;
       });
-      if (Math.max(ch[0], ch[1]) - gap <= AH || fs <= 14 * k) break;
+      if (Math.max(ch[0], ch[1]) - gap <= AH || fs <= 14 * k * fontScale) break;
       fs -= 2;
     }
-    var ys = [B.top, B.top];
+    var actualLay = bs.map(function (b, bi) {
+      var o = sc.pb && sc.pb[bi],
+        bw = Math.max(100 * k, CW + (o && o.w ? o.w : 0)),
+        boxFs = fs * ((o && o.fontScale) || 1);
+      ctx.font = 'bold ' + boxFs + 'px ' + state.FONT;
+      var L = wrap(b, Math.max(60 * k, bw - (sc.num === false ? 100 : 190) * k));
+      return { L: L, h: L.length * boxFs * 1.28 + pad * 2, bw: bw, fs: boxFs, baseH: lay[bi].h };
+    });
+    var ys = [dynamicTop, dynamicTop];
     bs.forEach(function (b, i) {
-      var l = lay[i],
+      var l = actualLay[i],
         ci = Math.floor(i / per),
         x = X0 + ci * (CW + colX),
         y = ys[ci],
         st = Math.max(0.45, bulletTime(sc, i) - 0.4 - us),
         p = ob(cl((u - st) / 0.5)),
         o1 = sc.pb && sc.pb[i],
-        cx1 = x + CW / 2,
+        curW = l.bw,
+        cx1 = x + curW / 2,
         cy1 = y + l.h / 2;
-      state.PBR.r[i] = { cx: cx1, cy: cy1, w: CW, h: l.h };
+      state.PBR.items.push({ type: 'box', i: i, label: 'Box ' + (i + 1), cx: cx1, cy: cy1, w: curW, h: l.h });
       if (p > 0) {
         ctx.save();
         ctx.globalAlpha *= cl((u - st) / 0.25);
@@ -511,19 +645,19 @@ function scene(sc, u, d, us) {
           ctx.shadowColor = 'rgba(11,23,64,.14)';
           ctx.shadowBlur = 24 * k;
           ctx.shadowOffsetY = 10 * k;
-          ctx.fillStyle = sc.box === 'color' ? sc.boxc || '#ffffff' : '#fff';
-          rr(x, y, CW, l.h, 36 * k);
+          ctx.fillStyle = (o1 && o1.bgc) || (sc.box === 'color' ? sc.boxc || '#ffffff' : '#fff');
+          rr(x, y, curW, l.h, 36 * k);
           ctx.fill();
           ctx.restore();
         }
         if (!sc.box || sc.box === 'white') {
           ctx.strokeStyle = '#e3e6ec';
           ctx.lineWidth = 3 * k;
-          rr(x, y, CW, l.h, 36 * k);
+          rr(x, y, curW, l.h, 36 * k);
           ctx.stroke();
         }
         if (sc.num !== false) {
-          ctx.fillStyle = state.GOLD;
+          ctx.fillStyle = (o1 && o1.numColor) || state.GOLD;
           ctx.beginPath();
           ctx.arc(x + 70 * k, y + l.h / 2, 34 * k, 0, 7);
           ctx.fill();
@@ -535,21 +669,21 @@ function scene(sc, u, d, us) {
             '#fff'
           );
         }
-        ctx.font = 'bold ' + fs + 'px ' + state.FONT;
-        ctx.fillStyle = state.NAVY;
+        ctx.font = 'bold ' + l.fs + 'px ' + state.FONT;
+        ctx.fillStyle = (o1 && o1.color) || sc.textColor || state.NAVY;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         l.L.forEach(function (t, j) {
           ctx.fillText(
             t,
             x + (sc.num === false ? 50 : 130) * k,
-            y + pad + fs * 0.64 + j * fs * 1.28
+            y + pad + l.fs * 0.64 + j * l.fs * 1.28
           );
         });
-        pbOutline(sc, i, cx1, cy1, CW, l.h);
+        pbItemOutline(sc, i, cx1, cy1, curW, l.h, true);
         ctx.restore();
       }
-      ys[ci] += l.h + gap;
+      ys[ci] += l.baseH + gap;
     });
   }
   ctx.restore();
