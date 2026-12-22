@@ -93,7 +93,7 @@ const live={on:false,pose:{open:0,wide:.4,teeth:0,loud:0}};
     const step=makeStepper();live.on=true;btns(false);
     tAccum=0;tResume=performance.now();paused=false;
     if($('pauserec')){$('pauserec').hidden=false;$('pauserec').textContent='⏸ Pause';$('pauserec').setAttribute('aria-pressed','false')}
-    $('rec').textContent='■ Stop recording';$('rec').classList.add('on');$('saverec').hidden=true;
+    $('rec').textContent='■ Stop';$('rec').classList.add('on');$('saverec').hidden=true;
     msg('Recording… speak and the avatar follows your voice. Press Stop when you are done.');
     timer=setInterval(()=>{const s=elapsedSecs();$('rect').textContent=fmt(s);if(s>=MAX_SEC)stop()},250);
     const tick=()=>{if(!live.on)return;step();raf=requestAnimationFrame(tick)};tick();
@@ -106,7 +106,7 @@ const live={on:false,pose:{open:0,wide:.4,teeth:0,loud:0}};
     try{rec.stop()}catch(e){}
     stream.getTracks().forEach(t=>t.stop());try{actx.close()}catch(e){}
     live.pose.open=0;live.pose.loud=0;
-    $('rec').textContent='Record from microphone';$('rec').classList.remove('on');
+    $('rec').textContent='● Record';$('rec').classList.remove('on');
   }
 
   async function finish(){

@@ -2,7 +2,8 @@
 /* ---------- background: transparent or any colour ---------- */
 const bgT=$('bgT'),bgC=$('bgC');
 function setBG(v){BG=v;[stage,$('stage2')].filter(Boolean).forEach(s=>{s.style.background=v||'';s.classList.toggle('checker',!v)});bgT.setAttribute('aria-pressed',String(!v));
-  if(v)bgC.value=v;}
+  if(v)bgC.value=v;
+  document.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-pressed',String(!!v&&b.dataset.c.toLowerCase()===v.toLowerCase())))}
 bgT.onclick=()=>setBG(null);bgC.oninput=()=>setBG(bgC.value);
 document.querySelectorAll('.sw').forEach(b=>{b.style.background=b.dataset.c;b.onclick=()=>setBG(b.dataset.c)});
 setBG(null);
@@ -33,12 +34,23 @@ function updateBtnStates(){
   if($('sampleMale'))$('sampleMale').setAttribute('aria-pressed',String(activeSource==='male'&&playing));
   if($('sampleFemale'))$('sampleFemale').setAttribute('aria-pressed',String(activeSource==='female'&&playing));
   $('play').disabled=!userAudioData;
-  $('play').textContent=(activeSource==='user'&&playing)?'Pause':'Play';
+  $('play').textContent=(activeSource==='user'&&playing)?'⏸ Pause':'▶ Play';
+}
+/* Avatar type filter: Female (default), Male or Both. The data file has no gender field, so it is looked up by name here
+   (or set a.g='f'/'m' on an avatar). An avatar with no known gender only shows under Both. */
+const GENDER={'Ponytail':'f','Male \u00b7 Young':'m','Boy':'m','Girl':'f','Woman \u00b7 Sari':'f','Business':'m','Curly Hair':'f','Woman \u00b7 Afro':'f','Indian girl':'f','Kawaii Indian':'f'};
+let gfilter='f';
+const shownAV=()=>AV.filter(a=>gfilter==='all'||(a.g||GENDER[a.name])===gfilter);
+function setGender(g){
+  gfilter=g;
+  [['f','g_f'],['m','g_m'],['all','g_all']].forEach(p=>$(p[1]).setAttribute('aria-pressed',String(p[0]===g)));
+  const l=shownAV();if(l.length&&!l.includes(cur))cur=l[0];   // the avatar on show must be one of those listed
+  renderThumbs();
 }
 const avs=$('avs');
 function renderThumbs(){
   avs.innerHTML='';
-  AV.forEach(a=>{
+  shownAV().forEach(a=>{
     const b=document.createElement('button');b.className='av';b.setAttribute('aria-pressed',a===cur);
     const cv=document.createElement('canvas');cv.width=cv.height=76;
     const x=cv.getContext('2d');x.scale(76/240,76/240);draw(x,a,{open:.55,wide:.5,teeth:.6,loud:0},0,0);
@@ -63,6 +75,10 @@ function showLabels(){
 /* Photo size: how much of the portrait is shown. Applies to the preview, thumbnails and every export. */
 function setFrame(f){frame=f;['close','medium','full'].forEach(k=>$('fr_'+k).setAttribute('aria-pressed',String(k===f)));renderThumbs()}
 ['close','medium','full'].forEach(k=>$('fr_'+k).onclick=()=>setFrame(k));
+['f','m','all'].forEach(g=>$('g_'+g).onclick=()=>setGender(g));
+/* Head movement: Off / Gentle. Applies to the preview and to every export. */
+function setTurn(m){turnMode=m;['off','gentle'].forEach(k=>$('hm_'+k).setAttribute('aria-pressed',String(k===m)))}
+['off','gentle'].forEach(k=>$('hm_'+k).onclick=()=>setTurn(k));
 
 function setEngine(e){engine=e;$('engA').setAttribute('aria-pressed',String(e==='A'));$('engB').setAttribute('aria-pressed',String(e==='B'))}
 if(hasMethodUI){
@@ -128,8 +144,11 @@ async function toggleSample(type, file, name){
   }catch(err){console.error(err);msg(`Could not load ${name}.`)}
 }
 
-if($('sampleMale'))$('sampleMale').onclick=()=>toggleSample('male','audio/sample-male.wav','Sample voice (Male)');
-if($('sampleFemale'))$('sampleFemale').onclick=()=>toggleSample('female','audio/sample-female.wav','Sample voice (Female)');
+/* Sample files are found relative to this script (/lip-sync-studio/js/app.js), not to the page address, so they load
+   whether the page is opened as /lip-sync-studio or /lip-sync-studio/ (a relative 'audio/...' would miss the folder name). */
+const APP_BASE=new URL('../',document.currentScript.src);
+if($('sampleMale'))$('sampleMale').onclick=()=>toggleSample('male',new URL('audio/sample-male.wav',APP_BASE).href,'Sample voice (Male)');
+if($('sampleFemale'))$('sampleFemale').onclick=()=>toggleSample('female',new URL('audio/sample-female.wav',APP_BASE).href,'Sample voice (Female)');
 
 function loop(){
   const t=playing&&audio?audio.currentTime:performance.now()/1000;

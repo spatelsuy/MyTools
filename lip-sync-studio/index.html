@@ -32,7 +32,7 @@
 <main>
 <h1>Lip-Sync Avatar Studio</h1>
 <p style="grid-column:1/-1;margin:-12px 0 0;font-size:14px;color:var(--mute)">Everything runs in your browser. Your audio is never uploaded.</p>
-<div class="panel">
+<div class="panel preview-panel">
   <div class="stages">
     <figure><canvas id="stage" width="288" height="288"></canvas>
       <!-- Lip-sync method (compare): un-comment this caption, the second preview below and the "Lip-sync method" buttons further down to bring the switch back.
@@ -42,27 +42,52 @@
     <!-- Lip-sync method (compare): second preview used by "Compare side by side"
     <figure id="fig2" hidden><canvas id="stage2" width="288" height="288"></canvas><figcaption id="cap2"></figcaption></figure>
     -->
-  </div>
-  <div class="ctl" role="group" aria-label="Try with a sample voice" style="margin-top:14px;padding-top:0;border-top:0">
-    <span class="cl">Try with a sample voice</span>
-    <div class="seg">
-      <button class="b alt" id="sampleMale" type="button" aria-pressed="false">Male voice</button>
-      <button class="b alt" id="sampleFemale" type="button" aria-pressed="false">Female voice</button>
+    <div class="bgbar" role="group" aria-label="Background">
+      <button class="swt" id="bgT" type="button" aria-pressed="true" aria-label="Transparent background" title="Transparent"></button>
+      <label class="c" title="Custom colour"><input type="color" id="bgC" value="#ffffff" aria-label="Custom background colour"></label>
+      <button class="sw" data-c="#ffffff" aria-pressed="false" aria-label="White" title="White"></button>
+      <button class="sw" data-c="#00b140" aria-pressed="false" aria-label="Green screen" title="Green screen"></button>
+      <button class="sw" data-c="#1f2937" aria-pressed="false" aria-label="Dark" title="Dark"></button>
     </div>
   </div>
-  <div class="ctl" role="group" aria-label="Photo size">
-    <span class="cl">Photo size</span>
-    <div class="seg">
-      <button class="b alt" id="fr_close" aria-pressed="true">Close-up</button>
-      <button class="b alt" id="fr_medium" aria-pressed="false">Upper body</button>
-      <button class="b alt" id="fr_full" aria-pressed="false">Full</button>
+  <div class="ctls">
+  <div class="ctl pair" style="margin-top:14px;padding-top:0;border-top:0">
+    <div class="grp" role="group" aria-label="Try with a sample voice">
+      <span class="cl">Test sample voice</span>
+      <div class="seg">
+        <button class="b alt" id="sampleMale" type="button" aria-pressed="false" title="Play the male sample voice">♂ Male</button>
+        <button class="b alt" id="sampleFemale" type="button" aria-pressed="false" title="Play the female sample voice">♀ Female</button>
+      </div>
+    </div>
+    <div class="grp" role="group" aria-label="Head movement">
+      <span class="cl">Head movement</span>
+      <div class="seg">
+        <button class="b alt" id="hm_off" type="button" aria-pressed="false" title="Head stays facing the front">Off</button>
+        <button class="b alt" id="hm_gentle" type="button" aria-pressed="true" title="Small turns left, right, up and down">Gentle</button>
+      </div>
+    </div>
+    <div class="grp" role="group" aria-label="Photo size">
+      <span class="cl">Photo size</span>
+      <div class="seg">
+        <button class="b alt ic" id="fr_close" type="button" aria-pressed="true" aria-label="Close-up" title="Close-up"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="10" r="5" fill="currentColor"/><path d="M4 21.5a8 8 0 0 1 16 0z" fill="currentColor"/></svg></button>
+        <button class="b alt ic" id="fr_medium" type="button" aria-pressed="false" aria-label="Upper body" title="Upper body"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="9" r="3" fill="currentColor"/><path d="M6.5 20a5.5 5.5 0 0 1 11 0z" fill="currentColor"/></svg></button>
+        <button class="b alt ic" id="fr_full" type="button" aria-pressed="false" aria-label="Full" title="Full"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="7" r="2" fill="currentColor"/><path d="M9.5 10.5h5l.5 5h-1.2l-.3 4h-1.5V16h-1v3.5H10.7l-.3-4H9z" fill="currentColor"/></svg></button>
+      </div>
     </div>
   </div>
-  <div class="ctl" role="group" aria-label="Playback">
+  <div class="ctl" role="group" aria-label="Your audio">
     <span class="cl">Your audio</span>
-    <div class="seg">
-      <button class="b" id="play" disabled type="button">Play</button>
+    <div class="seg audio">
+      <label class="file" title="Choose an audio file">⬆ Upload<input type="file" id="file" accept="audio/*"></label>
+      <button class="b alt" id="rec" type="button" title="Record from the microphone">● Record</button>
+      <button class="b" id="play" disabled type="button">▶ Play</button>
     </div>
+    <div class="seg rec2">
+      <button class="b alt" id="pauserec" type="button" hidden>⏸ Pause</button>
+      <span id="rect" aria-live="polite"></span>
+      <button class="b alt" id="saverec" type="button" hidden>Save recording</button>
+    </div>
+    <p class="note">Upload a file or record your voice. The avatar follows it live. Nothing is uploaded.</p>
   </div>
   <!-- Lip-sync method: switch between the original and the new (LPC) method, or compare both side by side.
        The page uses the new (LPC) method by default. Un-comment this block together with the two commented
@@ -79,34 +104,23 @@
     <p class="note">Switch while your audio plays, or compare both at once. Test Talking uses a fixed pattern, so it looks the same in both.</p>
   </div>
   -->
+  </div>
 </div>
 <div class="panel">
-  <h2>Pick an avatar</h2>
+  <div class="hrow">
+    <h2>Pick an avatar</h2>
+    <div class="seg gsel" role="group" aria-label="Show avatars">
+      <button class="b alt ic" id="g_f" type="button" aria-pressed="true" aria-label="Female avatars" title="Female"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="5.5" r="3" fill="currentColor"/><path d="M12 10 6.5 20.5h11z" fill="currentColor"/></svg></button>
+      <button class="b alt ic" id="g_m" type="button" aria-pressed="false" aria-label="Male avatars" title="Male"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="5.5" r="3" fill="currentColor"/><path d="M8 10h8v6.5h-2.2V21h-3.6v-4.5H8z" fill="currentColor"/></svg></button>
+      <button class="b alt ic" id="g_all" type="button" aria-pressed="false" aria-label="Female and male avatars" title="Female and male"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="7" cy="6" r="2.4" fill="currentColor"/><path d="M7 9.6 2.8 19h8.4z" fill="currentColor"/><circle cx="17" cy="6" r="2.4" fill="currentColor"/><path d="M14 9.6h6V15h-1.6v4.2h-2.8V15H14z" fill="currentColor"/></svg></button>
+    </div>
+  </div>
   <div class="row" id="avs"></div>
   <p style="font-size:13px;color:var(--mute);margin:-4px 0 16px">Pick a presenter, load your audio and press Play to preview the lip-sync, or use Try with a sample voice to hear it in action. All the characters blink naturally, and their mouths follow the vowels and consonants in your speech.</p>
 
-  <h2>Background</h2>
-  <div class="row">
-    <button class="b alt" id="bgT" aria-pressed="true">Transparent</button>
-    <label class="c"><input type="color" id="bgC" value="#ffffff" aria-label="Background colour"></label>
-    <button class="sw" data-c="#ffffff" aria-label="White"></button><button class="sw" data-c="#dbeafe" aria-label="Light blue"></button>
-    <button class="sw" data-c="#fde68a" aria-label="Yellow"></button><button class="sw" data-c="#fbcfe8" aria-label="Pink"></button>
-    <button class="sw" data-c="#00b140" aria-label="Green screen"></button><button class="sw" data-c="#1f2937" aria-label="Dark"></button>
-  </div>
-  <p style="font-size:13px;color:var(--mute);margin:-8px 0 16px">The checkerboard means transparent. PNG, GIF and the transparent player keep the transparency in any browser. A video keeps it only in Chrome and Edge.</p>
-
-  <h2>Your audio</h2>
-  <div class="row">
-    <label class="file">Choose audio file<input type="file" id="file" accept="audio/*"></label> OR
-    <button class="b alt" id="rec" type="button">Record from microphone</button>
-    <button class="b alt" id="pauserec" type="button" hidden>⏸ Pause</button>
-    <span id="rect" aria-live="polite"></span>
-    <button class="b alt" id="saverec" type="button" hidden>Save recording</button>
-  </div>
-  <p class="note" style="margin:-6px 0 16px">Recording: the avatar follows your voice live. Nothing is uploaded.</p>
-
   <h2>Export</h2>
-  <div class="row">
+  <p style="font-size:13px;color:var(--mute);margin:-4px 0 12px">The checkered circle beside the preview means a transparent background. PNG, GIF and the transparent player keep the transparency in any browser. A video keeps it only in Chrome and Edge.</p>
+  <div class="row stack">
     <button class="b" id="gif" disabled>Download GIF (silent)</button>
     <button class="b alt" id="png">Download PNG (current frame)</button>
     <button class="b" id="pl" disabled>Download transparent player (HTML, any browser)</button>

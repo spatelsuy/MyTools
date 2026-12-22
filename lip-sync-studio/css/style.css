@@ -8,7 +8,19 @@ main{max-width:988px;margin:0 auto;padding:24px;display:grid;grid-template-colum
 h1{grid-column:1/-1;margin:0;font-size:28px;font-weight:600}
 .panel{background:var(--panel);border-radius:20px;padding:20px;border:1px solid var(--line)}
 .checker{background:conic-gradient(#d9d9e3 25%,#fff 0 50%,#d9d9e3 0 75%,#fff 0) 0 0/24px 24px!important}
-.sw{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+.sw[aria-pressed=true],.swt[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px #fff,0 0 0 4px var(--acc)}
+/* Transparent: a checkered circle, the same pattern the preview shows */
+.swt{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0;background:conic-gradient(#d9d9e3 25%,#fff 0 50%,#d9d9e3 0 75%,#fff 0) 0 0/12px 12px}
+/* Background colours sit beside the preview (a row under it on narrow screens) */
+.bgbar{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;flex:0 0 auto}
+/* Custom colour: a rainbow circle; the real colour input sits invisibly on top so a click still opens the picker */
+.bgbar label.c{display:block;position:relative;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);background:conic-gradient(#f44,#fc4,#4d4,#4cf,#74f,#f4c,#f44);cursor:pointer}
+.bgbar label.c:focus-within{outline:3px solid #9a90ff;outline-offset:2px}
+.bgbar input[type=color]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.audio button.b,.audio label.file{flex:1 1 0;text-align:center;white-space:nowrap;padding:9px 12px;font-size:14px}
+.rec2{align-items:center}
+.rec2:empty{display:none}
 .b.alt[aria-pressed=true]{background:var(--acc);color:#fff}
 canvas#stage,canvas#stage2{width:100%;aspect-ratio:1;border-radius:14px;display:block;background:#fff;object-fit:contain}
 .stages{display:flex;gap:10px}
@@ -31,6 +43,19 @@ button.b.alt{background:#efecff;color:var(--acc)}
 .cl{font-size:13px;font-weight:600;color:var(--mute)}
 .seg{display:flex;flex-wrap:wrap;gap:8px}
 .seg button.b{flex:1 1 auto;padding:9px 12px;font-size:14px;white-space:nowrap}
+/* Sample voice and photo size share one line; they wrap onto two lines only when there is no room */
+.ctl.pair{flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:10px 16px}
+.pair .grp{display:flex;flex-direction:column;gap:8px}
+.pair .grp:first-child{flex:0 1 auto}
+.pair .seg{flex-wrap:nowrap}
+.pair .seg button.b{flex:0 0 auto}
+.pair .grp:first-child .seg button.b{padding:9px 10px}
+.seg button.b.ic{display:inline-flex;align-items:center;justify-content:center;min-width:38px;padding:7px 8px}
+/* "Pick an avatar" heading with the Female / Male / Both icons on the same line */
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px}
+.hrow h2{margin:0}
+.gsel{flex-wrap:nowrap}
+.gsel button.b{flex:0 0 auto}
 .note{font-size:13px;line-height:1.45;color:var(--mute);margin:2px 0 0}
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,input:focus-visible,select:focus-visible,label.file:focus-within{outline:3px solid #9a90ff;outline-offset:2px}
@@ -43,3 +68,39 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 button[hidden]{display:none!important}
 #rec.on{background:#c62828;color:#fff}
 #rect{font-variant-numeric:tabular-nums;color:var(--mute);min-width:3ch}
+
+/* ---------- Phones ----------
+   The avatar preview stays pinned at the top while you change the controls below it.
+   main becomes a flex column (a sticky grid item would only stick inside its own grid row) and the first
+   panel uses display:contents so the preview and the controls become direct children of main. */
+@media(max-width:740px){
+  main{display:flex;flex-direction:column;gap:14px}
+  .preview-panel{display:contents}
+  .stages{position:sticky;top:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 6px 14px rgba(34,32,74,.14);align-items:center;justify-content:center}
+  .stages figure{flex:0 1 auto}
+  canvas#stage,canvas#stage2{width:auto;height:clamp(140px,28vh,220px);margin:0 auto}
+  .bgbar{gap:8px}
+  .sw,.swt{width:28px;height:28px}
+  .bgbar label.c{width:28px;height:28px}
+  .ctls{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .ctls .ctl:first-child{margin-top:0!important}
+
+  /* Bigger touch targets */
+  button.b,label.file{min-height:44px}
+  label.file{display:inline-flex;align-items:center;justify-content:center}
+  .seg button.b{min-height:44px}
+
+  /* Audio and export: one full-width button per line */
+  .row.stack{flex-direction:column;align-items:stretch;gap:10px}
+  .row.stack>button.b,.row.stack>label.file{width:100%}
+  .or{text-align:center;font-size:13px;color:var(--mute)}
+
+  /* Avatars: one scrolling strip instead of several wrapped rows */
+  #avs{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:8px}
+  .av{flex:0 0 auto;scroll-snap-align:start}
+}
+@media(max-width:480px){
+  main{padding:12px}
+  .panel,.ctls{padding:14px;border-radius:16px}
+  h1{font-size:22px}
+}

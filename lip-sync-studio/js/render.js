@@ -137,13 +137,60 @@ function headMotion(t,loud){
          phi:amp*(.02*Math.sin(.8*t+.7)+.01*Math.sin(2.1*t))};
 }
 let BG=null,lastP=null,lastL=0,lastT=0,packing=false,forceT=false;   // BG null = transparent
-function draw(c,a,P,lid,t){
-  c.clearRect(0,0,240,240);const bgc=forceT?null:BG;if(bgc){c.fillStyle=bgc;c.fillRect(0,0,240,240)}
-  if(!(a.img.complete&&a.img.naturalWidth&&a.ready))return;
-  const mo=headMotion(t,P.loud||0),R=frame==='close'?(a.crop||CROP):FRAMES[frame],pv=a.pivot||[187,380],k=.37;
+
+/* ---------- head turn: the head swings left / right (yaw) and nods up / down (pitch) ----------
+   The avatars are flat pictures, so there is no real 3D. The finished avatar (picture, eyelids and mouth together) is
+   drawn to a hidden canvas and then redrawn in narrow strips whose positions follow a cylinder: the middle of the face
+   moves most and the sides squeeze, which reads as a turn. Keep the angles small: past about 20 degrees it stops looking real. */
+let turnMode='gentle';                                   // 'off' | 'gentle'
+const TURN={off:0,gentle:.6};
+const RES=2,TS=480,STRIP=2;                               // hidden canvas = 2 x the 240 drawing size; strips are 2 units wide
+const t1=document.createElement('canvas'),t2=document.createElement('canvas');
+t1.width=t1.height=t2.width=t2.height=TS;
+const x1=t1.getContext('2d'),x2=t2.getContext('2d');
+/* angles in radians; both are 0 at t=0 so thumbnails and the first frame face the front */
+function turnAt(t,loud){
+  const m=TURN[turnMode]||0;if(!m)return{yaw:0,pitch:0};
+  const amp=(.4+.6*clamp(loud*2,0,1))*m,d=Math.PI/180;
+  return{yaw:amp*d*(10*Math.sin(.55*t)+3*Math.sin(1.45*t)),pitch:amp*d*(5*Math.sin(.9*t)+2*Math.sin(2.1*t))};
+}
+/* cylinder map: where a point at distance s from the centre (radius r) lands after turning by th. Past 90% of the radius
+   the map continues in a straight line, so the hair and the background do not stretch without limit.
+   en / ep = distance from the centre to the frame edge on the negative / positive side. The shift fades to zero before the
+   edge, so the picture's own border (hair and shoulders run off the frame) is never pulled into view. */
+function cyl(s,r,th,en,ep){
+  const e=.9,f=v=>r*Math.sin(Math.asin(v)+th),u=s/r;let m;
+  if(Math.abs(u)<=e)m=f(u);
+  else{const sg=u<0?-1:1,fb=f(sg*e),sl=clamp((f(sg*e)-f(sg*(e-.05)))/(sg*.05*r),.25,1.2);m=fb+(s-sg*e*r)*sl}
+  const E=s<0?en:ep,w=1-ss(e*r,Math.max(E,e*r+1),Math.abs(s));
+  return s+(m-s)*w;
+}
+function drawAvatar(c,a,P,lid,mo,R,pv,k){
   c.save();c.scale(240/R.s,240/R.s);c.translate(-R.x,-R.y);
   c.translate(pv[0]+mo.dx*k,pv[1]);c.rotate(mo.phi*.8);c.translate(-pv[0],-pv[1]+mo.dy*k);
   c.drawImage(a.img,0,0);a.eyes.forEach(e=>drawLid(c,e,lid));drawMouth(c,a.mouth,P);
   c.restore();
+}
+function draw(c,a,P,lid,t){
+  c.clearRect(0,0,240,240);const bgc=forceT?null:BG;if(bgc){c.fillStyle=bgc;c.fillRect(0,0,240,240)}
+  if(!(a.img.complete&&a.img.naturalWidth&&a.ready))return;
+  const mo=headMotion(t,P.loud||0),R=frame==='close'?(a.crop||CROP):FRAMES[frame],pv=a.pivot||[187,380],k=.37;
+  const tn=turnAt(t,P.loud||0),doYaw=Math.abs(tn.yaw)>.004,doPitch=Math.abs(tn.pitch)>.004;
+  if(!doYaw&&!doPitch){drawAvatar(c,a,P,lid,mo,R,pv,k);return}
+  x1.setTransform(RES,0,0,RES,0,0);x1.clearRect(0,0,240,240);drawAvatar(x1,a,P,lid,mo,R,pv,k);
+  const sc=240/R.s,e0=a.eyes[0],e1=a.eyes[1],es=Math.abs(e1.x-e0.x)*sc,
+        cx=((e0.x+e1.x)/2-R.x)*sc+mo.dx*k*sc,cy=(((e0.y+e1.y)/2+a.mouth.y)/2-R.y)*sc+mo.dy*k*sc,
+        rx=1.2*es,ry=1.6*es,step=STRIP*RES;
+  let src=t1;
+  if(doYaw){                                              // pass 1: left / right
+    x2.setTransform(RES,0,0,RES,0,0);x2.clearRect(0,0,240,240);
+    for(let i=0;i<240/STRIP;i++){const s0=i*STRIP,d0=cx+cyl(s0-cx,rx,tn.yaw,cx,240-cx),d1=cx+cyl(s0+STRIP-cx,rx,tn.yaw,cx,240-cx);
+      x2.drawImage(t1,i*step,0,step,TS,d0,0,Math.max(d1-d0+.4,.5),240)}
+    src=t2;
+  }
+  if(doPitch){                                            // pass 2: up / down
+    for(let j=0;j<240/STRIP;j++){const s0=j*STRIP,d0=cy+cyl(s0-cy,ry,tn.pitch,cy,240-cy),d1=cy+cyl(s0+STRIP-cy,ry,tn.pitch,cy,240-cy);
+      c.drawImage(src,0,j*step,TS,step,0,d0,240,Math.max(d1-d0+.4,.5))}
+  }else c.drawImage(src,0,0,TS,TS,0,0,240,240);
 }
 const REST={open:0,wide:.4,teeth:0,loud:0};
