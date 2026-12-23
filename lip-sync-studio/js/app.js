@@ -7,8 +7,97 @@ function setBG(v){BG=v;[stage,$('stage2')].filter(Boolean).forEach(s=>{s.style.b
 bgT.onclick=()=>setBG(null);bgC.oninput=()=>setBG(bgC.value);
 document.querySelectorAll('.sw').forEach(b=>{b.style.background=b.dataset.c;b.onclick=()=>setBG(b.dataset.c)});
 setBG(null);
-$('png').onclick=()=>{const S=960,oc=document.createElement('canvas');oc.width=oc.height=S;const x=oc.getContext('2d');
-  x.setTransform(S/240,0,0,S/240,0,0);draw(x,cur,lastP||REST,lastL,lastT);
+/* ---------- canvas size: Default (square), 16:9 or 9:16. In 16:9 / 9:16 the avatar sits in one corner of the canvas ----------
+   The avatar is always drawn by draw() into a 240-unit square; drawScene() places that square on the canvas.
+   Every output (preview, video, transparent player, GIF, PNG) goes through drawScene(), so they all follow this choice. */
+let LAY='1:1',CORNER='br',layBusy=false;                 // LAY: '1:1' | '16:9' | '9:16'; CORNER: tl | tr | bl | br
+const AVF=.55,MARG=.03;                                  // avatar side and edge gap, as a fraction of the shorter canvas side
+/* [width,height]: sq = side of the default square canvas, long = longer side of a 16:9 / 9:16 canvas */
+const layDims=(sq,long)=>LAY==='16:9'?[long,Math.round(long*9/16)]:LAY==='9:16'?[Math.round(long*9/16),long]:[sq,sq];
+/* ---------- script text: the words appear on the 16:9 / 9:16 canvas in step with the audio (never on the square canvas) ----------
+   The text uses the part of the canvas the avatar does not: beside it on 16:9, above or below it on 9:16. Words appear in
+   proportion to how far the audio has played; when the text is longer than the space, it scrolls up a line at a time.
+   Text in square brackets, e.g. [Why use it], is a heading: it is shown on its own line, larger and in a different colour,
+   with the words after it, until the next [heading] starts a new page. Text before the first [heading] has no heading.
+   Because it is drawn on the canvas, the video, transparent player, GIF and PNG all carry it. */
+const SAMPLE_TEXT='Hello! This is a quick demo. Watch how the avatar blinks, smiles and moves its lips in time with my voice. Everything runs right here in your browser.';
+let capT=null;                                           // seconds played of the current audio; null = show no text (set every frame by loop())
+const CAPC={key:'',secs:[]},HEADC='#ffd54f';
+const capFont=(fs,head)=>(head?'800 '+fs*1.3:'700 '+fs)+'px system-ui,sans-serif';
+function capWrap(c,words,maxW){                          // words [{s,f}] -> lines of words that fit maxW (c.font must be set)
+  const lines=[];let ln=[],w=0;
+  words.forEach(wd=>{const ww=c.measureText(wd.s+' ').width;
+    if(ln.length&&w+ww>maxW){lines.push(ln);ln=[];w=0}
+    ln.push(wd);w+=ww});
+  if(ln.length)lines.push(ln);
+  return lines;
+}
+/* Split the script into pages [{head: heading lines or [], body: wrapped lines, f: where the page starts (0..1)}].
+   f = share of the body words before it, so the timing follows the spoken words (headings take no time of their own). */
+function capLayout(c,txt,fs,maxW){
+  const key=txt+'|'+fs+'|'+maxW;if(CAPC.key===key)return CAPC.secs;
+  const parts=[];let head=null,last=0,m;const re=/\[([^\]]+)\]/g;
+  const push=(h,body)=>{const w=body.split(/\s+/).filter(Boolean);if(h!==null||w.length)parts.push({h,w})};
+  while((m=re.exec(txt))){push(head,txt.slice(last,m.index));head=m[1].trim();last=re.lastIndex}
+  push(head,txt.slice(last));
+  const tot=parts.reduce((n,p)=>n+p.w.join(' ').length+1,0)||1;let pos=0;
+  const secs=parts.map(p=>{
+    const f=pos/tot,s={f,head:[],body:[]};
+    if(p.h){c.font=capFont(fs,true);s.head=capWrap(c,p.h.split(/\s+/).filter(Boolean).map(x=>({s:x,f})),maxW)}
+    c.font=capFont(fs,false);
+    s.body=capWrap(c,p.w.map(x=>{const o={s:x,f:pos/tot};pos+=x.length+1;return o}),maxW);
+    return s});
+  CAPC.key=key;CAPC.secs=secs;return secs;
+}
+function drawCaption(c,W,H,s,g,ct){
+  const txt=$('script').value.trim();if(!txt||!(dur>0))return;
+  const fs=Math.round(Math.min(W,H)*.066),lh=Math.round(fs*1.35),hl=Math.round(fs*1.3*1.35),gap=Math.round(fs*.35);
+  let x0=g,x1=W-g,y0=g,y1=H-g;                           // free area = canvas minus the avatar's corner
+  if(W>H){if(CORNER[1]==='r')x1=W-s-2*g;else x0=s+2*g}else{if(CORNER[0]==='t')y0=s+2*g;else y1=H-s-2*g}
+  const secs=capLayout(c,txt,fs,x1-x0),p=clamp(ct/dur,0,1);
+  let k=-1;secs.forEach((q,i)=>{if(q.f<=p)k=i});         // the page being spoken now
+  if(k<0)return;
+  const q=secs[k],headH=q.head.length?q.head.length*hl+gap:0,
+    maxLines=Math.max(1,Math.floor((y1-y0-headH)/lh)),n=Math.min(q.body.length,maxLines);
+  let last=-1;q.body.forEach((ln,i)=>{if(ln[0].f<=p)last=i});   // body line holding the newest word
+  const first=Math.max(0,last-maxLines+1),top=W>H?y0+(y1-y0-headH-n*lh)/2:y0;
+  c.setTransform(1,0,0,1,0,0);c.textBaseline='top';c.lineJoin='round';c.strokeStyle='rgba(0,0,0,.85)';   // white / gold with a dark outline reads on any background
+  let y=top;
+  q.head.forEach((ln,i)=>{                               // heading: own line(s), bigger, gold, with an underline bar
+    const t0=ln.map(w=>w.s).join(' ');c.font=capFont(fs,true);c.lineWidth=fs*.26;c.fillStyle=HEADC;
+    c.strokeText(t0,x0,y);c.fillText(t0,x0,y);
+    if(i===q.head.length-1){const bw=Math.min(x1-x0,c.measureText(t0).width),by=y+Math.round(fs*1.3*1.15),bh=Math.max(3,Math.round(fs*.1));
+      c.fillStyle='rgba(0,0,0,.85)';c.fillRect(x0-2,by-2,bw+4,bh+4);c.fillStyle=HEADC;c.fillRect(x0,by,bw,bh)}
+    y+=hl});
+  if(q.head.length)y+=gap;
+  c.font=capFont(fs,false);c.lineWidth=fs*.2;c.fillStyle='#fff';
+  for(let i=first;i<=last;i++){
+    const t1=q.body[i].filter(w=>w.f<=p).map(w=>w.s).join(' ');
+    c.strokeText(t1,x0,y);c.fillText(t1,x0,y);y+=lh;
+  }
+}
+
+function drawScene(c,W,H,P,L,t,ct=capT){
+  c.setTransform(1,0,0,1,0,0);
+  if(LAY==='1:1'){c.setTransform(W/240,0,0,W/240,0,0);draw(c,cur,P,L,t);return}
+  c.clearRect(0,0,W,H);const bgc=forceT?null:BG;if(bgc){c.fillStyle=bgc;c.fillRect(0,0,W,H)}
+  const m=Math.min(W,H),s=Math.round(m*AVF),g=Math.round(m*MARG);
+  c.setTransform(s/240,0,0,s/240,CORNER[1]==='l'?g:W-s-g,CORNER[0]==='t'?g:H-s-g);
+  draw(c,cur,P,L,t);
+  if(ct!=null)drawCaption(c,W,H,s,g,ct);
+}
+function applyLayout(){
+  const[w,h]=layDims(288,960);
+  if(stage.width!==w||stage.height!==h){stage.width=w;stage.height=h}
+  stage.style.aspectRatio=w+'/'+h;stage.classList.toggle('v916',LAY==='9:16');
+  document.querySelectorAll('.lay[data-ar]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.ar===LAY));b.disabled=layBusy});
+  document.querySelectorAll('.lay[data-c]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.c===CORNER&&LAY!=='1:1'));b.disabled=layBusy||LAY==='1:1'});
+}
+document.querySelectorAll('.lay[data-ar]').forEach(b=>b.onclick=()=>{LAY=b.dataset.ar;applyLayout()});
+document.querySelectorAll('.lay[data-c]').forEach(b=>b.onclick=()=>{CORNER=b.dataset.c;applyLayout()});
+applyLayout();
+$('png').onclick=()=>{const[W,H]=layDims(960,1920),oc=document.createElement('canvas');oc.width=W;oc.height=H;const x=oc.getContext('2d');
+  drawScene(x,W,H,lastP||REST,lastL,lastT);
   oc.toBlob(b=>{save(b,'avatar'+(BG?'':'-transparent')+'.png');msg(BG?'PNG saved.':'Transparent PNG saved (smooth edges, works on any background).')})};
 
 /* ---------- UI ---------- */
@@ -29,7 +118,7 @@ function ensureAudioGraph(){
 }
 
 const msg=t=>$('msg').textContent=t;
-const btns=on=>['gif','vid','pl'].forEach(k=>$(k).disabled=!on);
+const btns=on=>{['gif','vid','pl'].forEach(k=>$(k).disabled=!on);layBusy=!on;applyLayout()};   // the canvas size is locked while an export runs
 function updateBtnStates(){
   if($('sampleMale'))$('sampleMale').setAttribute('aria-pressed',String(activeSource==='male'&&playing));
   if($('sampleFemale'))$('sampleFemale').setAttribute('aria-pressed',String(activeSource==='female'&&playing));
@@ -93,6 +182,7 @@ async function setupUserAudio(buf, srcUrl, label){
   if(buf.duration<MIN_AUDIO){msg(`That audio is too short (${(buf.duration*1000).toFixed(0)} ms). Please choose a clip of at least ${MIN_AUDIO} seconds.`);return false}
   if(buf.duration>MAX_AUDIO){msg(`That audio is ${(buf.duration/60).toFixed(1)} minutes long. The limit is ${MAX_AUDIO/60} minutes. Please choose a shorter file.`);return false}
   const e1=hasMethodUI?await analyse(buf):null,e2=await analyseV2(buf);
+  if($('script').value.trim()===SAMPLE_TEXT)$('script').value='';   // the sample's script does not belong to your audio
   userAudioData={buf,url:srcUrl,name:label,env:e1,env2:e2,dur:buf.duration};
   env=e1;env2=e2;dur=buf.duration;
   ensureAudioGraph();
@@ -130,6 +220,7 @@ async function toggleSample(type, file, name){
     const ab=await res.arrayBuffer();
     const ac=new (window.AudioContext||window.webkitAudioContext)(),buf=await ac.decodeAudioData(ab.slice(0));ac.close();
     env=hasMethodUI?await analyse(buf):null;env2=await analyseV2(buf);dur=buf.duration;
+    $('script').value=SAMPLE_TEXT;
     const blob=new Blob([ab],{type:'audio/wav'});
     audio.pause();
     audio.src=URL.createObjectURL(blob);
@@ -153,7 +244,8 @@ if($('sampleFemale'))$('sampleFemale').onclick=()=>toggleSample('female',new URL
 function loop(){
   const t=playing&&audio?audio.currentTime:performance.now()/1000;
   const fromAudio=playing&&(env||env2),P=live.on?live.pose:fromAudio?(compare?poseOf('A',t):pose(t)):demoMode?demoPose(t):REST;   // live = microphone (js/live.js)
-  const L=lidAt(t);lastP=P;lastL=L;lastT=t;sc.setTransform(K,0,0,K,0,0);draw(sc,cur,P,L,t);if(packing)drawPack(P,L,t);
+  capT=!live.on&&(playing||audio.currentTime>0)?audio.currentTime:null;   // text stays (full) after the audio ends, and when paused
+  const L=lidAt(t);lastP=P;lastL=L;lastT=t;drawScene(sc,stage.width,stage.height,P,L,t);if(packing)drawPack(P,L,t);
   if(compare){sc2.setTransform(K,0,0,K,0,0);draw(sc2,cur,!live.on&&fromAudio?poseOf('B',t):P,L,t)}
   requestAnimationFrame(loop);
 }
@@ -179,14 +271,14 @@ $('play').onclick=async()=>{
 
 $('gif').onclick=async()=>{
   if(playing)$('play').click();
-  const tr=!BG,S=288,step=.08,total=Math.floor(Math.min(dur,30)/step);
-  const oc=document.createElement('canvas');oc.width=oc.height=S;
-  const x=oc.getContext('2d',{willReadFrequently:true});x.setTransform(K,0,0,K,0,0);
+  const tr=!BG,[W,H]=layDims(288,480),step=.08,total=Math.floor(Math.min(dur,30)/step);
+  const oc=document.createElement('canvas');oc.width=W;oc.height=H;
+  const x=oc.getContext('2d',{willReadFrequently:true});
   btns(false);msg('Preparing colors…');await tick();
   const samples=[];
   [[0,0,0],[.6,1,.3],[1,0,0],[.4,.5,0],[.2,0,.9]].forEach(([o,w,l],k)=>{
-    draw(x,cur,{open:o,wide:w,teeth:o<.5?1:.3,loud:o},l,k*.9);const d=x.getImageData(0,0,S,S).data;
-    for(let j=0;j<S*S;j+=7)if(d[j*4+3]>128)samples.push([d[j*4],d[j*4+1],d[j*4+2]]);
+    drawScene(x,W,H,{open:o,wide:w,teeth:o<.5?1:.3,loud:o},l,k*.9,dur);const d=x.getImageData(0,0,W,H).data;   // dur = all the text, so its colours are in the palette
+    for(let j=0;j<W*H;j+=7)if(d[j*4+3]>128)samples.push([d[j*4],d[j*4+1],d[j*4+2]]);
   });
   const pal=medianCut(samples),cache=new Map();if(tr)pal[255]=[0,0,0];
   const near=(r,g,b)=>{const key=(r>>3)<<10|(g>>3)<<5|(b>>3);let v=cache.get(key);
@@ -195,13 +287,13 @@ $('gif').onclick=async()=>{
     cache.set(key,best);return best};
   const frames=[];
   for(let f=0;f<total;f++){
-    const t=f*step;draw(x,cur,pose(t),lidAt(t),t);
-    const px=x.getImageData(0,0,S,S).data,idx=new Uint8Array(S*S);
-    for(let j=0;j<S*S;j++)idx[j]=(tr&&px[j*4+3]<128)?255:near(px[j*4],px[j*4+1],px[j*4+2]);
+    const t=f*step;drawScene(x,W,H,pose(t),lidAt(t),t,t);
+    const px=x.getImageData(0,0,W,H).data,idx=new Uint8Array(W*H);
+    for(let j=0;j<W*H;j++)idx[j]=(tr&&px[j*4+3]<128)?255:near(px[j*4],px[j*4+1],px[j*4+2]);
     frames.push(idx);
     if(f%4===0){msg(`Building GIF… ${Math.round(f/total*100)}%`);await tick()}
   }
-  save(gifBlob(frames,S,S,8,pal,tr),'lipsync-avatar.gif');btns(true);
+  save(gifBlob(frames,W,H,8,pal,tr),'lipsync-avatar.gif');btns(true);
   msg((tr?'Transparent GIF saved (GIF transparency is on/off, so edges can look slightly jagged; use the PNG for smooth edges). ':'GIF saved. ')+'GIFs cannot carry sound, so play your audio alongside it, or use the video export.');
 };
 async function hasAlpha(blob){            // decode a frame and look for see-through pixels
@@ -233,14 +325,16 @@ $('vid').onclick=async()=>{
 };
 
 /* ---------- transparent player: colour + matte packed side by side, rebuilt into real alpha in any browser ---------- */
-const PR=360,pk=document.createElement('canvas'),px=pk.getContext('2d'),tmp=document.createElement('canvas'),tx=tmp.getContext('2d'),mt=document.createElement('canvas'),mx=mt.getContext('2d');
-pk.width=PR*2;pk.height=PR;tmp.width=tmp.height=mt.width=mt.height=PR;
+let PW=360,PH=360;                                       // size of one half of the packed picture; set from the canvas size by sizePack()
+const pk=document.createElement('canvas'),px=pk.getContext('2d'),tmp=document.createElement('canvas'),tx=tmp.getContext('2d'),mt=document.createElement('canvas'),mx=mt.getContext('2d');
+function sizePack(){[PW,PH]=layDims(360,640);pk.width=PW*2;pk.height=PH;tmp.width=mt.width=PW;tmp.height=mt.height=PH}
+sizePack();
 function drawPack(P,L,t){
-  tx.setTransform(1,0,0,1,0,0);tx.clearRect(0,0,PR,PR);tx.setTransform(PR/240,0,0,PR/240,0,0);
-  forceT=true;draw(tx,cur,P,L,t);forceT=false;
-  px.fillStyle='#000';px.fillRect(0,0,PR*2,PR);px.drawImage(tmp,0,0);                 // left: colour over black
-  mx.globalCompositeOperation='source-over';mx.clearRect(0,0,PR,PR);mx.drawImage(tmp,0,0);
-  mx.globalCompositeOperation='source-in';mx.fillStyle='#fff';mx.fillRect(0,0,PR,PR);px.drawImage(mt,PR,0); // right: alpha matte
+  tx.setTransform(1,0,0,1,0,0);tx.clearRect(0,0,PW,PH);
+  forceT=true;drawScene(tx,PW,PH,P,L,t);forceT=false;
+  px.fillStyle='#000';px.fillRect(0,0,PW*2,PH);px.drawImage(tmp,0,0);                 // left: colour over black
+  mx.globalCompositeOperation='source-over';mx.clearRect(0,0,PW,PH);mx.drawImage(tmp,0,0);
+  mx.globalCompositeOperation='source-in';mx.fillStyle='#fff';mx.fillRect(0,0,PW,PH);px.drawImage(mt,PW,0); // right: alpha matte
 }
 const PLAYER=String.raw`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Transparent avatar</title>
 <style>html,body{margin:0;min-height:100%}body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:100vh;font:15px system-ui,sans-serif;background:transparent}
@@ -271,13 +365,13 @@ if(location.hash==='#clean')document.getElementById('ui').style.display='none'; 
 `+'</scr'+'ipt></body></html>';
 $('pl').onclick=async()=>{
   if(!window.MediaRecorder){msg('This browser cannot record video.');return}
-  audio.pause();audio.currentTime=0;await ctxA.resume();
+  audio.pause();audio.currentTime=0;await ctxA.resume();sizePack();
   const stream=new MediaStream([...pk.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
   const mt0=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
   const rec=new MediaRecorder(stream,mt0?{mimeType:mt0}:undefined),ch=[];rec.ondataavailable=e=>ch.push(e.data);
   rec.onstop=()=>{packing=false;const blob=new Blob(ch,{type:(rec.mimeType||'video/webm').split(';')[0]});
     const fr=new FileReader();fr.onload=()=>{
-      const html=PLAYER.split('__W__').join(PR).split('__H__').join(PR).split('__SRC__').join(fr.result);
+      const html=PLAYER.split('__W__').join(PW).split('__H__').join(PH).split('__SRC__').join(fr.result);
       save(new Blob([html],{type:'text/html'}),'transparent-avatar-player.html');
       msg('Saved transparent-avatar-player.html. Open it in any browser: the avatar is fully transparent, with sound, and you can pick any background colour. To embed it in a web page, use an iframe with #clean added to the file link.');btns(true)};
     fr.readAsDataURL(blob)};

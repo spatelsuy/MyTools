@@ -55,8 +55,8 @@
     <div class="grp" role="group" aria-label="Try with a sample voice">
       <span class="cl">Test sample voice</span>
       <div class="seg">
-        <button class="b alt" id="sampleMale" type="button" aria-pressed="false" title="Play the male sample voice">♂ Male</button>
-        <button class="b alt" id="sampleFemale" type="button" aria-pressed="false" title="Play the female sample voice">♀ Female</button>
+        <button class="b alt" id="sampleMale" type="button" aria-pressed="false" title="Play the male sample voice">Male</button>
+        <button class="b alt" id="sampleFemale" type="button" aria-pressed="false" title="Play the female sample voice">Female</button>
       </div>
     </div>
     <div class="grp" role="group" aria-label="Head movement">
@@ -74,6 +74,31 @@
         <button class="b alt ic" id="fr_full" type="button" aria-pressed="false" aria-label="Full" title="Full"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="7" r="2" fill="currentColor"/><path d="M9.5 10.5h5l.5 5h-1.2l-.3 4h-1.5V16h-1v3.5H10.7l-.3-4H9z" fill="currentColor"/></svg></button>
       </div>
     </div>
+  </div>
+  <div class="ctl pair" role="group" aria-label="Canvas size">
+    <div class="grp" role="group" aria-label="Canvas size">
+      <span class="cl">Canvas size</span>
+      <div class="seg">
+        <button class="b alt lay" data-ar="1:1" type="button" aria-pressed="true" title="Default square canvas">Default</button>
+        <button class="b alt lay" data-ar="16:9" type="button" aria-pressed="false" title="Wide canvas (16:9)">16:9</button>
+        <button class="b alt lay" data-ar="9:16" type="button" aria-pressed="false" title="Tall canvas (9:16)">9:16</button>
+      </div>
+    </div>
+    <div class="grp" role="group" aria-label="Avatar corner">
+      <span class="cl">Avatar corner</span>
+      <div class="seg">
+        <button class="b alt ic lay" data-c="tl" type="button" aria-pressed="false" aria-label="Top left" title="Top left">↖</button>
+        <button class="b alt ic lay" data-c="tr" type="button" aria-pressed="false" aria-label="Top right" title="Top right">↗</button>
+        <button class="b alt ic lay" data-c="bl" type="button" aria-pressed="false" aria-label="Bottom left" title="Bottom left">↙</button>
+        <button class="b alt ic lay" data-c="br" type="button" aria-pressed="true" aria-label="Bottom right" title="Bottom right">↘</button>
+      </div>
+    </div>
+    <p class="note" style="flex-basis:100%">Pick before you play or export. With 16:9 or 9:16 the avatar sits in the chosen corner of a larger canvas. This applies to the preview, video, transparent player, GIF and PNG.</p>
+  </div>
+  <div class="ctl" role="group" aria-label="Script text">
+    <label class="cl" for="script">Script text (16:9 and 9:16 only)</label>
+    <textarea id="script" rows="4" placeholder="Type the words of your audio here. They appear on the canvas as the audio plays."></textarea>
+    <p class="note">Shown in the free space beside the avatar, in time with the audio, and recorded in the video, player, GIF and PNG. Choosing a Test sample voice fills in its script. Put a heading in square brackets, like [Why use it]: it shows on its own line, larger, with the words after it until the next [heading].</p>
   </div>
   <div class="ctl" role="group" aria-label="Your audio">
     <span class="cl">Your audio</span>
@@ -110,9 +135,29 @@
   <div class="hrow">
     <h2>Pick an avatar</h2>
     <div class="seg gsel" role="group" aria-label="Show avatars">
-      <button class="b alt ic" id="g_f" type="button" aria-pressed="true" aria-label="Female avatars" title="Female"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="5.5" r="3" fill="currentColor"/><path d="M12 10 6.5 20.5h11z" fill="currentColor"/></svg></button>
-      <button class="b alt ic" id="g_m" type="button" aria-pressed="false" aria-label="Male avatars" title="Male"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="5.5" r="3" fill="currentColor"/><path d="M8 10h8v6.5h-2.2V21h-3.6v-4.5H8z" fill="currentColor"/></svg></button>
-      <button class="b alt ic" id="g_all" type="button" aria-pressed="false" aria-label="Female and male avatars" title="Female and male"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="7" cy="6" r="2.4" fill="currentColor"/><path d="M7 9.6 2.8 19h8.4z" fill="currentColor"/><circle cx="17" cy="6" r="2.4" fill="currentColor"/><path d="M14 9.6h6V15h-1.6v4.2h-2.8V15H14z" fill="currentColor"/></svg></button>
+      <button class="b alt ic" id="g_f" type="button" aria-pressed="true" aria-label="Female avatars" title="Female">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <circle cx="12" cy="4.4" r="3" fill="currentColor" />
+          <path d="M12 8.2c-2.9 0-5.1 1.6-6 4.1l-2.3 5.2c-.3.6.2 1.3.9 1.3h3.2v3.6c0 .7.5 1.2 1.2 1.2h6c.7 0 1.2-.5 1.2-1.2v-3.6h3.2c.7 0 1.2-.7.9-1.3L18 12.3c-.9-2.5-3.1-4.1-6-4.1z" fill="currentColor" />
+        </svg>
+      </button>
+      <button class="b alt ic" id="g_m" type="button" aria-pressed="false" aria-label="Male avatars" title="Male">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <circle cx="12" cy="4.4" r="3" fill="currentColor" />
+          <path d="M7.6 8.2h8.8c1.9 0 3.4 1.5 3.4 3.4v5.1c0 .9-.7 1.6-1.6 1.6h-1.6v4.1c0 .7-.5 1.2-1.2 1.2H8.6c-.7 0-1.2-.5-1.2-1.2v-4.1H5.8c-.9 0-1.6-.7-1.6-1.6v-5.1c0-1.9 1.5-3.4 3.4-3.4z" fill="currentColor" />
+        </svg>
+      </button>
+      <button class="b alt ic" id="g_all" type="button" aria-pressed="false" aria-label="Female and male avatars" title="Female and male">
+        <svg viewBox="0 0 48 24" width="44" height="22" aria-hidden="true">
+          
+          <circle cx="12" cy="4.4" r="3" fill="currentColor" />
+          <path d="M12 8.2c-2.9 0-5.1 1.6-6 4.1l-2.3 5.2c-.3.6.2 1.3.9 1.3h3.2v3.6c0 .7.5 1.2 1.2 1.2h6c.7 0 1.2-.5 1.2-1.2v-3.6h3.2c.7 0 1.2-.7.9-1.3L18 12.3c-.9-2.5-3.1-4.1-6-4.1z" fill="currentColor" />
+          <g transform="translate(24, 0)">
+            <circle cx="12" cy="4.4" r="3" fill="currentColor" />
+            <path d="M7.6 8.2h8.8c1.9 0 3.4 1.5 3.4 3.4v5.1c0 .9-.7 1.6-1.6 1.6h-1.6v4.1c0 .7-.5 1.2-1.2 1.2H8.6c-.7 0-1.2-.5-1.2-1.2v-4.1H5.8c-.9 0-1.6-.7-1.6-1.6v-5.1c0-1.9 1.5-3.4 3.4-3.4z" fill="currentColor" />
+          </g>
+        </svg>
+      </button>
     </div>
   </div>
   <div class="row" id="avs"></div>
