@@ -10,70 +10,184 @@ setBG(null);
 /* ---------- canvas size: Default (square), 16:9 or 9:16. In 16:9 / 9:16 the avatar sits in one corner of the canvas ----------
    The avatar is always drawn by draw() into a 240-unit square; drawScene() places that square on the canvas.
    Every output (preview, video, transparent player, GIF, PNG) goes through drawScene(), so they all follow this choice. */
-let LAY='1:1',CORNER='br',layBusy=false;                 // LAY: '1:1' | '16:9' | '9:16'; CORNER: tl | tr | bl | br
+let LAY='1:1',CORNER='br',layBusy=false,popOn=false;               // LAY: '1:1' | '16:9' | '9:16'; CORNER: tl | tr | bl | br
 const AVF=.55,MARG=.03;                                  // avatar side and edge gap, as a fraction of the shorter canvas side
 /* [width,height]: sq = side of the default square canvas, long = longer side of a 16:9 / 9:16 canvas */
 const layDims=(sq,long)=>LAY==='16:9'?[long,Math.round(long*9/16)]:LAY==='9:16'?[Math.round(long*9/16),long]:[sq,sq];
 /* ---------- script text: the words appear on the 16:9 / 9:16 canvas in step with the audio (never on the square canvas) ----------
    The text uses the part of the canvas the avatar does not: beside it on 16:9, above or below it on 9:16. Words appear in
    proportion to how far the audio has played; when the text is longer than the space, it scrolls up a line at a time.
-   Text in square brackets, e.g. [Why use it], is a heading: it is shown on its own line, larger and in a different colour,
-   with the words after it, until the next [heading] starts a new page. Text before the first [heading] has no heading.
-   Because it is drawn on the canvas, the video, transparent player, GIF and PNG all carry it. */
+   Syntax (the text is drawn on the canvas, so the video, transparent player, GIF and PNG all carry it):
+     # Title            a line whose first visible character is # is a title: centred at the top, stays until the next title
+     [Heading]          text in square brackets is a heading: own line, larger, gold; the words after it, until the next
+                        [heading], form one page. Text before the first [heading] has no heading.
+     **bold**  *italic*  _italic_  ***bold italic***  ~~strike~~  `code`
+     {red:text}  {#ff8800:text}   colour (any CSS colour name or hex); other styles can be nested inside
+     [text](https://...)          link: drawn underlined in blue (a video or picture cannot be clicked, so the address is not shown)
+     \* \_ \# \[ \{ ...           a backslash shows the next special character as it is */
 const SAMPLE_TEXT='Hello! This is a quick demo. Watch how the avatar blinks, smiles and moves its lips in time with my voice. Everything runs right here in your browser.';
 let capT=null;                                           // seconds played of the current audio; null = show no text (set every frame by loop())
-const CAPC={key:'',secs:[]},HEADC='#ffd54f';
-const capFont=(fs,head)=>(head?'800 '+fs*1.3:'700 '+fs)+'px system-ui,sans-serif';
-function capWrap(c,words,maxW){                          // words [{s,f}] -> lines of words that fit maxW (c.font must be set)
+const HEADC='#ffd54f',TITLEC='#80deea',LINKC='#64b5f6',CODEC='#ffe0b2',MONO='ui-monospace,Consolas,"Courier New",monospace';
+const CAPC={key:'',secs:[],sp:{}};
+/* Timing from the audio: shared/audio-sync.js (also used by video-maker) matches each sentence of the script to the pauses in the
+   recording, so the words appear when they are spoken. Without it, or when the sentences do not line up with the pauses, the
+   words are spread evenly over the audio by their number of letters. */
+let SYNCM=null,curBuf=null,bufId=0;const PAUSEC={buf:null,p:null};
+const useAudio=buf=>{curBuf=buf;bufId++};                // call whenever the audio being played changes
+const audioPauses=()=>{
+  if(!SYNCM||!curBuf)return null;
+  if(PAUSEC.buf!==curBuf){PAUSEC.buf=curBuf;PAUSEC.p=SYNCM.findPauses(curBuf)}
+  return PAUSEC.p;
+};
+const capPlain=w=>w.runs.map(r=>r.s).join('');
+/* Give every body word the time it is spoken (as a share of the audio, 0..1), sentence by sentence. Returns false if it cannot. */
+function capSyncWords(parts,total){
+  const pz=audioPauses();if(!pz||!(total>0))return false;
+  const sents=[];
+  parts.forEach(p=>{let cur=null;p.bw.forEach(w=>{if(!cur){cur=[];sents.push(cur)}cur.push(w);if(/[.!?\u2026]["'\u201d\u2019)\]]*$/.test(capPlain(w)))cur=null})});
+  const al=SYNCM.alignSentences(sents.map(s=>s.map(capPlain).join(' ')),pz,total);
+  if(!al.speech)return false;
+  sents.forEach((s,i)=>{
+    const{a,b}=al.speech[i],L=s.reduce((n,w)=>n+w.len+1,0);let off=0;
+    s.forEach(w=>{w.f=clamp((a+off/L*(b-a))/total,0,1);off+=w.len+1})});
+  return true;
+}
+const CAPB={body:{w:600,m:1,col:'#fff'},head:{w:800,m:1.3,col:HEADC},title:{w:900,m:1.6,col:TITLEC}};   // weight, size multiplier, colour
+const runFont=(st,fs,b)=>st.code?'600 '+fs*b.m*.9+'px '+MONO:(st.i?'italic ':'')+(st.b?900:b.w)+' '+fs*b.m+'px system-ui,sans-serif';
+const CAPESC='\\*_~`{}[]#';
+/* index of the marker that closes the one opened just before `from` (not escaped, not glued to a space), or -1 */
+function capClose(s,from,mk){
+  for(let i=s.indexOf(mk,from);i>=0;i=s.indexOf(mk,i+1)){
+    if(s[i-1]==='\\'||i<=from||/\s/.test(s[i-1]))continue;
+    if(mk.length===1&&(s[i+1]===mk||s[i-1]===mk))continue;
+    if(mk==='_'&&/\w/.test(s[i+1]||''))continue;
+    return i}
+  return -1;
+}
+/* text -> runs [{s,st}] where st = {b,i,s,code,link,col}: the inline syntax above */
+function capParse(s,st){
+  const out=[];let buf='';
+  const flush=()=>{if(buf){out.push({s:buf,st});buf=''}};
+  const sub=(inner,ch)=>{flush();out.push(...capParse(inner,Object.assign({},st,ch)))};
+  for(let i=0;i<s.length;){
+    const c=s[i],nx=s[i+1];let m,mk=null;
+    if(c==='\\'&&nx&&CAPESC.includes(nx)){buf+=nx;i+=2;continue}
+    if(c==='*')mk=s.startsWith('***',i)?'***':s.startsWith('**',i)?'**':'*';
+    else if(c==='~'&&nx==='~')mk='~~';
+    else if(c==='_'&&!/\w/.test(s[i-1]||''))mk='_';
+    if(mk){
+      const a=i+mk.length,k=a<s.length&&!/\s/.test(s[a])?capClose(s,a,mk):-1;
+      if(k>0){sub(s.slice(a,k),mk==='***'?{b:1,i:1}:mk==='**'?{b:1}:mk==='~~'?{s:1}:{i:1});i=k+mk.length;continue}
+    }else if(c==='`'){
+      const k=s.indexOf('`',i+1);
+      if(k>i+1){flush();out.push({s:s.slice(i+1,k),st:Object.assign({},st,{code:1})});i=k+1;continue}
+    }else if(c==='['&&(m=/^\[([^\]]+)\]\(([^)\s]*)\)/.exec(s.slice(i)))){
+      sub(m[1],{link:1});i+=m[0].length;continue;
+    }else if(c==='{'&&(m=/^\{([#\w]+):/.exec(s.slice(i)))&&CSS.supports('color',m[1])){
+      let d=1,j=i+m[0].length;
+      for(;j<s.length;j++){if(s[j]==='\\'){j++;continue}if(s[j]==='{')d++;else if(s[j]==='}'&&--d===0)break}
+      if(j<s.length){sub(s.slice(i+m[0].length,j),{col:m[1]});i=j+1;continue}
+    }
+    buf+=c;i++;
+  }
+  flush();return out;
+}
+/* runs -> words [{runs:[{s,st,font,w}],w,len}]: a word is whatever sits between spaces, so **bo**ld stays one word */
+function capWords(c,runs,fs,b){
+  const words=[];let cur=null;
+  runs.forEach(r=>r.s.split(/(\s+)/).forEach(pc=>{
+    if(!pc)return;
+    if(/^\s+$/.test(pc)){cur=null;return}
+    if(!cur){cur={runs:[],w:0,len:0};words.push(cur)}
+    const font=runFont(r.st,fs,b);c.font=font;
+    const w=c.measureText(pc).width+(r.st.code?fs*.2:0);   // code gets a little padding either side
+    cur.runs.push({s:pc,st:r.st,font,w});cur.w+=w;cur.len+=pc.length}));
+  return words;
+}
+function capWrap(words,maxW,sp){                         // words -> lines of words that fit maxW
   const lines=[];let ln=[],w=0;
-  words.forEach(wd=>{const ww=c.measureText(wd.s+' ').width;
+  words.forEach(wd=>{const ww=wd.w+sp;
     if(ln.length&&w+ww>maxW){lines.push(ln);ln=[];w=0}
     ln.push(wd);w+=ww});
   if(ln.length)lines.push(ln);
   return lines;
 }
-/* Split the script into pages [{head: heading lines or [], body: wrapped lines, f: where the page starts (0..1)}].
-   f = share of the body words before it, so the timing follows the spoken words (headings take no time of their own). */
+const capLineW=(ln,sp)=>ln.reduce((n,w)=>n+w.w,0)+sp*(ln.length-1);
+/* Split the script into pages [{title, head: heading lines or [], body: wrapped lines, f: where the page starts (0..1)}].
+   f = share of the body words before it, so the timing follows the spoken words (headings and titles take no time of their own). */
 function capLayout(c,txt,fs,maxW){
-  const key=txt+'|'+fs+'|'+maxW;if(CAPC.key===key)return CAPC.secs;
-  const parts=[];let head=null,last=0,m;const re=/\[([^\]]+)\]/g;
-  const push=(h,body)=>{const w=body.split(/\s+/).filter(Boolean);if(h!==null||w.length)parts.push({h,w})};
-  while((m=re.exec(txt))){push(head,txt.slice(last,m.index));head=m[1].trim();last=re.lastIndex}
-  push(head,txt.slice(last));
-  const tot=parts.reduce((n,p)=>n+p.w.join(' ').length+1,0)||1;let pos=0;
-  const secs=parts.map(p=>{
-    const f=pos/tot,s={f,head:[],body:[]};
-    if(p.h){c.font=capFont(fs,true);s.head=capWrap(c,p.h.split(/\s+/).filter(Boolean).map(x=>({s:x,f})),maxW)}
-    c.font=capFont(fs,false);
-    s.body=capWrap(c,p.w.map(x=>{const o={s:x,f:pos/tot};pos+=x.length+1;return o}),maxW);
+  const key=txt+'|'+fs+'|'+maxW+'|'+bufId+(SYNCM?1:0);if(CAPC.key===key)return CAPC.secs;
+  const spOf=b=>{c.font=runFont({},fs,b);return c.measureText(' ').width};
+  const sp={body:spOf(CAPB.body),head:spOf(CAPB.head),title:spOf(CAPB.title)};
+  const parts=[];let head=null,title=null,pend=false;
+  const push=(body,final)=>{                              // close the page: its heading, the current title and the words
+    const bw=capWords(c,capParse(body,{}),fs,CAPB.body);
+    if(head||bw.length||(final&&pend)){parts.push({h:head,t:title,bw});head=null;pend=false}};
+  const addText=t=>{                                      // text that may hold [headings] (a [text](link) is not a heading)
+    const re=/\[([^\]]+)\](?!\()/g;let last=0,m;
+    while((m=re.exec(t))){push(t.slice(last,m.index));head=capWords(c,capParse(m[1].trim(),{}),fs,CAPB.head);last=re.lastIndex}
+    push(t.slice(last))};                                 // (a title with nothing after it still gets a page, see below)
+  let chunk='';
+  txt.split(/\r?\n/).forEach(ln=>{
+    const m=/^\s*#+\s*(.*)$/.exec(ln);                    // first visible character is # -> title line
+    if(m){addText(chunk);chunk='';const t=m[1].trim();title=t?capWords(c,capParse(t,{}),fs,CAPB.title):null;pend=true}
+    else chunk+=ln+'\n'});
+  addText(chunk);if(pend)push('',true);
+  const tot=parts.reduce((n,p)=>n+p.bw.reduce((a,w)=>a+w.len+1,0),0)||1;let pos=0;
+  parts.forEach(p=>p.bw.forEach(w=>{w.f=pos/tot;pos+=w.len+1}));   // spread over the audio by letters (the fallback)
+  capSyncWords(parts,dur);                                          // better: by the pauses in the audio
+  let lastF=0;
+  const tl=new Map(),secs=parts.map(p=>{
+    const s={f:p.bw.length?p.bw[0].f:lastF,title:[],head:[],body:[]};
+    if(p.t){if(!tl.has(p.t))tl.set(p.t,capWrap(p.t,maxW,sp.title));s.title=tl.get(p.t)}
+    if(p.h)s.head=capWrap(p.h,maxW,sp.head);
+    if(p.bw.length)lastF=p.bw[p.bw.length-1].f;
+    s.body=capWrap(p.bw,maxW,sp.body);
     return s});
-  CAPC.key=key;CAPC.secs=secs;return secs;
+  CAPC.key=key;CAPC.secs=secs;CAPC.sp=sp;return secs;
+}
+/* Draw one line of words starting at x (top of the text at y); every run keeps its own font, colour and decoration. */
+function capDrawLine(c,ws,x,y,fs,b,sp){
+  const lh=fs*b.m,bar=(bx,by,bw,bh,col)=>{c.fillStyle='rgba(0,0,0,.85)';c.fillRect(bx-1,by-1,bw+2,bh+2);c.fillStyle=col;c.fillRect(bx,by,bw,bh)};
+  c.lineWidth=fs*(.1+.1*b.m);
+  ws.forEach((wd,i)=>{
+    if(i)x+=sp;
+    wd.runs.forEach(r=>{
+      const st=r.st,col=st.col||(st.link?LINKC:st.code?CODEC:b.col),pad=st.code?fs*.1:0,tx=x+pad,tw=r.w-2*pad;
+      c.font=r.font;
+      if(st.code){c.fillStyle='rgba(20,20,30,.85)';c.fillRect(x,y-lh*.04,r.w,lh*1.2)}
+      c.strokeText(r.s,tx,y);c.fillStyle=col;c.fillText(r.s,tx,y);
+      if(st.b)c.fillText(r.s,tx+fs*.03,y);                // extra pass: bold shows even in fonts that have only one heavy weight
+      if(st.link)bar(tx,y+lh*1.02,tw,Math.max(2,lh*.07),col);
+      if(st.s)bar(tx,y+lh*.55,tw,Math.max(2,lh*.07),col);
+      x+=r.w});
+  });
 }
 function drawCaption(c,W,H,s,g,ct){
   const txt=$('script').value.trim();if(!txt||!(dur>0))return;
-  const fs=Math.round(Math.min(W,H)*.066),lh=Math.round(fs*1.35),hl=Math.round(fs*1.3*1.35),gap=Math.round(fs*.35);
+  const fs=Math.round(Math.min(W,H)*.066),lh=Math.round(fs*1.35),hl=Math.round(fs*1.3*1.35),tl=Math.round(fs*1.6*1.35),gap=Math.round(fs*.35);
   let x0=g,x1=W-g,y0=g,y1=H-g;                           // free area = canvas minus the avatar's corner
   if(W>H){if(CORNER[1]==='r')x1=W-s-2*g;else x0=s+2*g}else{if(CORNER[0]==='t')y0=s+2*g;else y1=H-s-2*g}
-  const secs=capLayout(c,txt,fs,x1-x0),p=clamp(ct/dur,0,1);
+  const secs=capLayout(c,txt,fs,x1-x0),sp=CAPC.sp,p=clamp(ct/dur,0,1);
   let k=-1;secs.forEach((q,i)=>{if(q.f<=p)k=i});         // the page being spoken now
   if(k<0)return;
-  const q=secs[k],headH=q.head.length?q.head.length*hl+gap:0,
-    maxLines=Math.max(1,Math.floor((y1-y0-headH)/lh)),n=Math.min(q.body.length,maxLines);
+  const q=secs[k],titleH=q.title.length?q.title.length*tl+gap:0,headH=q.head.length?q.head.length*hl+gap:0,y2=y0+titleH,
+    maxLines=Math.max(1,Math.floor((y1-y2-headH)/lh)),n=Math.min(q.body.length,maxLines);
   let last=-1;q.body.forEach((ln,i)=>{if(ln[0].f<=p)last=i});   // body line holding the newest word
-  const first=Math.max(0,last-maxLines+1),top=W>H?y0+(y1-y0-headH-n*lh)/2:y0;
-  c.setTransform(1,0,0,1,0,0);c.textBaseline='top';c.lineJoin='round';c.strokeStyle='rgba(0,0,0,.85)';   // white / gold with a dark outline reads on any background
-  let y=top;
+  const first=Math.max(0,last-maxLines+1),top=W>H?y2+(y1-y2-headH-n*lh)/2:y2;
+  c.setTransform(1,0,0,1,0,0);c.textBaseline='top';c.textAlign='left';c.lineJoin='round';c.strokeStyle='rgba(0,0,0,.85)';   // white / gold with a dark outline reads on any background
+  let y=y0;
+  q.title.forEach(ln=>{                                   // title: top middle, biggest
+    capDrawLine(c,ln,(x0+x1)/2-capLineW(ln,sp.title)/2,y,fs,CAPB.title,sp.title);y+=tl});
+  y=top;
   q.head.forEach((ln,i)=>{                               // heading: own line(s), bigger, gold, with an underline bar
-    const t0=ln.map(w=>w.s).join(' ');c.font=capFont(fs,true);c.lineWidth=fs*.26;c.fillStyle=HEADC;
-    c.strokeText(t0,x0,y);c.fillText(t0,x0,y);
-    if(i===q.head.length-1){const bw=Math.min(x1-x0,c.measureText(t0).width),by=y+Math.round(fs*1.3*1.15),bh=Math.max(3,Math.round(fs*.1));
+    capDrawLine(c,ln,x0,y,fs,CAPB.head,sp.head);
+    if(i===q.head.length-1){const bw=Math.min(x1-x0,capLineW(ln,sp.head)),by=y+Math.round(fs*1.3*1.15),bh=Math.max(3,Math.round(fs*.1));
       c.fillStyle='rgba(0,0,0,.85)';c.fillRect(x0-2,by-2,bw+4,bh+4);c.fillStyle=HEADC;c.fillRect(x0,by,bw,bh)}
     y+=hl});
-  if(q.head.length)y+=gap;
-  c.font=capFont(fs,false);c.lineWidth=fs*.2;c.fillStyle='#fff';
+  y=top+headH;
   for(let i=first;i<=last;i++){
-    const t1=q.body[i].filter(w=>w.f<=p).map(w=>w.s).join(' ');
-    c.strokeText(t1,x0,y);c.fillText(t1,x0,y);y+=lh;
+    capDrawLine(c,q.body[i].filter(w=>w.f<=p),x0,y,fs,CAPB.body,sp.body);y+=lh;
   }
 }
 
@@ -87,9 +201,10 @@ function drawScene(c,W,H,P,L,t,ct=capT){
   if(ct!=null)drawCaption(c,W,H,s,g,ct);
 }
 function applyLayout(){
-  const[w,h]=layDims(288,960);
+  const[w,h]=popOn?layDims(720,1280):layDims(288,960);   // a bigger picture while the popup is open, so it stays sharp
   if(stage.width!==w||stage.height!==h){stage.width=w;stage.height=h}
-  stage.style.aspectRatio=w+'/'+h;stage.classList.toggle('v916',LAY==='9:16');
+  stage.style.aspectRatio=w+'/'+h;stage.style.setProperty('--ar',w/h);stage.classList.toggle('v916',LAY==='9:16');
+  $('popup').disabled=layBusy;
   document.querySelectorAll('.lay[data-ar]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.ar===LAY));b.disabled=layBusy});
   document.querySelectorAll('.lay[data-c]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.c===CORNER&&LAY!=='1:1'));b.disabled=layBusy||LAY==='1:1'});
 }
@@ -102,7 +217,7 @@ $('png').onclick=()=>{const[W,H]=layDims(960,1920),oc=document.createElement('ca
 
 /* ---------- UI ---------- */
 let cur=AV[0],demoMode=false,dur=0,playing=false;
-let activeSource=null,userAudioData=null;
+let activeSource=null,userAudioData=null,lastSource=null;   // lastSource: 'male' | 'female' | 'user', kept while paused so the popup can resume
 let audio=new Audio(),ctxA=null,dest=null,mediaSrc=null;
 
 audio.onended=()=>{playing=false;activeSource=null;updateBtnStates()};
@@ -118,12 +233,13 @@ function ensureAudioGraph(){
 }
 
 const msg=t=>$('msg').textContent=t;
-const btns=on=>{['gif','vid','pl'].forEach(k=>$(k).disabled=!on);layBusy=!on;applyLayout()};   // the canvas size is locked while an export runs
+const btns=on=>{['gif','vid','pl'].forEach(k=>$(k).disabled=!on);layBusy=!on;if(!on)setPop(false);applyLayout()};   // the canvas size is locked while an export runs
 function updateBtnStates(){
   if($('sampleMale'))$('sampleMale').setAttribute('aria-pressed',String(activeSource==='male'&&playing));
   if($('sampleFemale'))$('sampleFemale').setAttribute('aria-pressed',String(activeSource==='female'&&playing));
   $('play').disabled=!userAudioData;
   $('play').textContent=(activeSource==='user'&&playing)?'⏸ Pause':'▶ Play';
+  $('pp_play').textContent=playing?'⏸ Pause':'▶ Play';
 }
 /* Avatar type filter: Female (default), Male or Both. The data file has no gender field, so it is looked up by name here
    (or set a.g='f'/'m' on an avatar). An avatar with no known gender only shows under Both. */
@@ -183,8 +299,8 @@ async function setupUserAudio(buf, srcUrl, label){
   if(buf.duration>MAX_AUDIO){msg(`That audio is ${(buf.duration/60).toFixed(1)} minutes long. The limit is ${MAX_AUDIO/60} minutes. Please choose a shorter file.`);return false}
   const e1=hasMethodUI?await analyse(buf):null,e2=await analyseV2(buf);
   if($('script').value.trim()===SAMPLE_TEXT)$('script').value='';   // the sample's script does not belong to your audio
-  userAudioData={buf,url:srcUrl,name:label,env:e1,env2:e2,dur:buf.duration};
-  env=e1;env2=e2;dur=buf.duration;
+  userAudioData={buf,url:srcUrl,name:label,env:e1,env2:e2,dur:buf.duration};lastSource='user';
+  env=e1;env2=e2;dur=buf.duration;useAudio(buf);
   ensureAudioGraph();
   audio.pause();
   audio.src=srcUrl;
@@ -219,17 +335,17 @@ async function toggleSample(type, file, name){
     if(!res.ok)throw new Error(`HTTP ${res.status}`);
     const ab=await res.arrayBuffer();
     const ac=new (window.AudioContext||window.webkitAudioContext)(),buf=await ac.decodeAudioData(ab.slice(0));ac.close();
-    env=hasMethodUI?await analyse(buf):null;env2=await analyseV2(buf);dur=buf.duration;
+    env=hasMethodUI?await analyse(buf):null;env2=await analyseV2(buf);dur=buf.duration;useAudio(buf);
     $('script').value=SAMPLE_TEXT;
     const blob=new Blob([ab],{type:'audio/wav'});
     audio.pause();
     audio.src=URL.createObjectURL(blob);
     audio.currentTime=0;
-    activeSource=type;
+    activeSource=lastSource=type;
     await ctxA.resume();
     await audio.play();
     playing=true;
-    updateBtnStates();
+    updateBtnStates();autoPop();
     btns(true);
     msg(`Playing ${name}. The avatar lips move to the speech!`);
   }catch(err){console.error(err);msg(`Could not load ${name}.`)}
@@ -238,6 +354,7 @@ async function toggleSample(type, file, name){
 /* Sample files are found relative to this script (/lip-sync-studio/js/app.js), not to the page address, so they load
    whether the page is opened as /lip-sync-studio or /lip-sync-studio/ (a relative 'audio/...' would miss the folder name). */
 const APP_BASE=new URL('../',document.currentScript.src);
+import(new URL('../shared/audio-sync.js',APP_BASE).href).then(m=>{SYNCM=m}).catch(err=>console.warn('audio-sync not loaded; the script text is timed by letters only',err));
 if($('sampleMale'))$('sampleMale').onclick=()=>toggleSample('male',new URL('audio/sample-male.wav',APP_BASE).href,'Sample voice (Male)');
 if($('sampleFemale'))$('sampleFemale').onclick=()=>toggleSample('female',new URL('audio/sample-female.wav',APP_BASE).href,'Sample voice (Female)');
 
@@ -258,14 +375,45 @@ $('play').onclick=async()=>{
     audio.pause();playing=false;updateBtnStates();return;
   }
   if(activeSource!=='user'){
-    env=userAudioData.env;env2=userAudioData.env2;dur=userAudioData.dur;
+    env=userAudioData.env;env2=userAudioData.env2;dur=userAudioData.dur;useAudio(userAudioData.buf);
     if(audio.src!==userAudioData.url)audio.src=userAudioData.url;
     audio.currentTime=0;
     activeSource='user';
   }
   await ctxA.resume();
   await audio.play();
-  playing=true;
+  playing=true;lastSource='user';
+  updateBtnStates();autoPop();
+};
+
+/* ---------- popup: the preview fills the window while audio plays ----------
+   The Popup box means "open it when audio plays". The same canvas is restyled (body.pop in css/style.css), so audio, avatar and text
+   carry on without a break. A bar gives Pause / Stop / Close; Close (or Esc) also unticks the box. On a phone the browser's own
+   full screen is used too, where it allows it (iPhone Safari does not, so the window-sized overlay is what always works).
+   It closes by itself when an export starts, because the exports record the canvas at its normal size. */
+function setPop(on){
+  if(on&&layBusy)return;
+  if(on===popOn)return;
+  popOn=on;document.body.classList.toggle('pop',on);applyLayout();
+  if(on){
+    $('pp_play').focus({preventScroll:true});
+    if(document.fullscreenEnabled&&matchMedia('(max-width:740px)').matches)$('stages').requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+  }else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+}
+function autoPop(){if($('popup').checked)setPop(true)}
+function closePop(){$('popup').checked=false;setPop(false);$('popup').focus({preventScroll:true})}
+$('popup').onchange=()=>{if($('popup').checked){if(playing)setPop(true)}else setPop(false)};
+$('pp_close').onclick=closePop;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&popOn&&!document.fullscreenElement)closePop()});
+$('pp_play').onclick=async()=>{
+  if(playing){audio.pause();playing=false;updateBtnStates();return}
+  if(!audio.getAttribute('src'))return;                   // nothing loaded yet
+  ensureAudioGraph();activeSource=activeSource||lastSource;
+  await ctxA.resume();await audio.play();playing=true;updateBtnStates();
+};
+$('pp_stop').onclick=()=>{
+  audio.pause();audio.currentTime=0;playing=false;
+  if(activeSource!=='user')activeSource=null;             // same as pausing a sample voice
   updateBtnStates();
 };
 
@@ -306,6 +454,7 @@ async function hasAlpha(blob){            // decode a frame and look for see-thr
 const showPrev=blob=>{const pv=$('vprev');pv.src=URL.createObjectURL(blob);pv.style.display='block';pv.classList.toggle('checker',!BG);pv.style.background=BG||''};
 $('vid').onclick=async()=>{
   if(!window.MediaRecorder){msg('This browser cannot record video.');return}
+  setPop(false);                                          // record the canvas at its normal size
   audio.pause();audio.currentTime=0;await ctxA.resume();
   const stream=new MediaStream([...stage.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
   const types=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus'].filter(t=>MediaRecorder.isTypeSupported(t));
@@ -365,6 +514,7 @@ if(location.hash==='#clean')document.getElementById('ui').style.display='none'; 
 `+'</scr'+'ipt></body></html>';
 $('pl').onclick=async()=>{
   if(!window.MediaRecorder){msg('This browser cannot record video.');return}
+  setPop(false);
   audio.pause();audio.currentTime=0;await ctxA.resume();sizePack();
   const stream=new MediaStream([...pk.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
   const mt0=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));

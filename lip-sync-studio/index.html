@@ -33,7 +33,7 @@
 <h1>Lip-Sync Avatar Studio</h1>
 <p style="grid-column:1/-1;margin:-12px 0 0;font-size:14px;color:var(--mute)">Everything runs in your browser. Your audio is never uploaded.</p>
 <div class="panel preview-panel">
-  <div class="stages">
+  <div class="stages" id="stages">
     <figure><canvas id="stage" width="288" height="288"></canvas>
       <!-- Lip-sync method (compare): un-comment this caption, the second preview below and the "Lip-sync method" buttons further down to bring the switch back.
       <figcaption id="cap1" hidden></figcaption>
@@ -48,6 +48,11 @@
       <button class="sw" data-c="#ffffff" aria-pressed="false" aria-label="White" title="White"></button>
       <button class="sw" data-c="#00b140" aria-pressed="false" aria-label="Green screen" title="Green screen"></button>
       <button class="sw" data-c="#1f2937" aria-pressed="false" aria-label="Dark" title="Dark"></button>
+    </div>
+    <div class="popbar" role="group" aria-label="Popup controls">
+      <button class="b" id="pp_play" type="button">⏸ Pause</button>
+      <button class="b alt" id="pp_stop" type="button">⏹ Stop</button>
+      <button class="b alt" id="pp_close" type="button" title="Close the popup (Esc)">✕ Close</button>
     </div>
   </div>
   <div class="ctls">
@@ -66,27 +71,29 @@
         <button class="b alt" id="hm_gentle" type="button" aria-pressed="true" title="Small turns left, right, up and down">Gentle</button>
       </div>
     </div>
-    <div class="grp" role="group" aria-label="Photo size">
-      <span class="cl">Photo size</span>
-      <div class="seg">
-        <button class="b alt ic" id="fr_close" type="button" aria-pressed="true" aria-label="Close-up" title="Close-up"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="10" r="5" fill="currentColor"/><path d="M4 21.5a8 8 0 0 1 16 0z" fill="currentColor"/></svg></button>
-        <button class="b alt ic" id="fr_medium" type="button" aria-pressed="false" aria-label="Upper body" title="Upper body"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="9" r="3" fill="currentColor"/><path d="M6.5 20a5.5 5.5 0 0 1 11 0z" fill="currentColor"/></svg></button>
-        <button class="b alt ic" id="fr_full" type="button" aria-pressed="false" aria-label="Full" title="Full"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="7" r="2" fill="currentColor"/><path d="M9.5 10.5h5l.5 5h-1.2l-.3 4h-1.5V16h-1v3.5H10.7l-.3-4H9z" fill="currentColor"/></svg></button>
-      </div>
-    </div>
   </div>
-  <div class="ctl pair" role="group" aria-label="Canvas size">
-    <div class="grp" role="group" aria-label="Canvas size">
-      <span class="cl">Canvas size</span>
-      <div class="seg">
-        <button class="b alt lay" data-ar="1:1" type="button" aria-pressed="true" title="Default square canvas">Default</button>
-        <button class="b alt lay" data-ar="16:9" type="button" aria-pressed="false" title="Wide canvas (16:9)">16:9</button>
-        <button class="b alt lay" data-ar="9:16" type="button" aria-pressed="false" title="Tall canvas (9:16)">9:16</button>
+  <div class="ctl pair" role="group" aria-label="Photo and canvas size">
+    <div class="stk">
+      <div class="grp" role="group" aria-label="Photo size">
+        <span class="cl">Photo size</span>
+        <div class="seg">
+          <button class="b alt ic" id="fr_close" type="button" aria-pressed="true" aria-label="Close-up" title="Close-up"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="10" r="5" fill="currentColor"/><path d="M4 21.5a8 8 0 0 1 16 0z" fill="currentColor"/></svg></button>
+          <button class="b alt ic" id="fr_medium" type="button" aria-pressed="false" aria-label="Upper body" title="Upper body"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="9" r="3" fill="currentColor"/><path d="M6.5 20a5.5 5.5 0 0 1 11 0z" fill="currentColor"/></svg></button>
+          <button class="b alt ic" id="fr_full" type="button" aria-pressed="false" aria-label="Full" title="Full"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="7" r="2" fill="currentColor"/><path d="M9.5 10.5h5l.5 5h-1.2l-.3 4h-1.5V16h-1v3.5H10.7l-.3-4H9z" fill="currentColor"/></svg></button>
+        </div>
+      </div>
+      <div class="grp" role="group" aria-label="Canvas size">
+        <span class="cl">Canvas size</span>
+        <div class="seg">
+          <button class="b alt ic lay" data-ar="1:1" type="button" aria-pressed="true" aria-label="Default" title="Default square canvas"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="3" fill="currentColor"/><path d="M6.5 20a5.5 5.5 0 0 1 11 0z" fill="currentColor"/></svg></button>
+          <button class="b alt lay" data-ar="16:9" type="button" aria-pressed="false" title="Wide canvas (16:9)">16:9</button>
+          <button class="b alt lay" data-ar="9:16" type="button" aria-pressed="false" title="Tall canvas (9:16)">9:16</button>
+        </div>
       </div>
     </div>
     <div class="grp" role="group" aria-label="Avatar corner">
       <span class="cl">Avatar corner</span>
-      <div class="seg">
+      <div class="seg cg">
         <button class="b alt ic lay" data-c="tl" type="button" aria-pressed="false" aria-label="Top left" title="Top left">↖</button>
         <button class="b alt ic lay" data-c="tr" type="button" aria-pressed="false" aria-label="Top right" title="Top right">↗</button>
         <button class="b alt ic lay" data-c="bl" type="button" aria-pressed="false" aria-label="Bottom left" title="Bottom left">↙</button>
@@ -98,7 +105,19 @@
   <div class="ctl" role="group" aria-label="Script text">
     <label class="cl" for="script">Script text (16:9 and 9:16 only)</label>
     <textarea id="script" rows="4" placeholder="Type the words of your audio here. They appear on the canvas as the audio plays."></textarea>
-    <p class="note">Shown in the free space beside the avatar, in time with the audio, and recorded in the video, player, GIF and PNG. Choosing a Test sample voice fills in its script. Put a heading in square brackets, like [Why use it]: it shows on its own line, larger, with the words after it until the next [heading].</p>
+    <p class="note">Shown in the free space beside the avatar, in time with the audio, and recorded in the video, player, GIF and PNG. Choosing a Test sample voice fills in its script.</p>
+    <details class="note">
+      <summary>Formatting syntax</summary>
+      <ul class="syn">
+        <li><code># Title</code> a line starting with # is a title, centred at the top (stays until the next title; a lone <code>#</code> clears it)</li>
+        <li><code>[Why use it]</code> a heading: own line, larger, with the words after it until the next [heading]</li>
+        <li><code>**bold**</code> <code>*italic*</code> <code>_italic_</code> <code>***both***</code> <code>~~strike~~</code></li>
+        <li><code>`code`</code> shown in a monospace box</li>
+        <li><code>{red:text}</code> <code>{#ff8800:text}</code> colour: any CSS colour name or hex; other styles can go inside</li>
+        <li><code>[text](https://example.com)</code> a link: underlined in blue. A video or picture cannot be clicked, so the address is not shown</li>
+        <li><code>\*</code> a backslash shows the next special character as it is</li>
+      </ul>
+    </details>
   </div>
   <div class="ctl" role="group" aria-label="Your audio">
     <span class="cl">Your audio</span>
@@ -112,6 +131,7 @@
       <span id="rect" aria-live="polite"></span>
       <button class="b alt" id="saverec" type="button" hidden>Save recording</button>
     </div>
+    <label class="chk"><input type="checkbox" id="popup"> Popup: enlarge the preview when audio plays</label>
     <p class="note">Upload a file or record your voice. The avatar follows it live. Nothing is uploaded.</p>
   </div>
   <!-- Lip-sync method: switch between the original and the new (LPC) method, or compare both side by side.

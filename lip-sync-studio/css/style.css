@@ -26,6 +26,17 @@ canvas#stage,canvas#stage2{width:100%;aspect-ratio:1;border-radius:14px;display:
 canvas#stage.v916{width:56.25%;margin:0 auto}   /* 9:16 canvas: same height as the square one (aspect-ratio is set from js/app.js) */
 .stages{display:flex;gap:10px}
 .stages figure{flex:1;min-width:0;margin:0}
+/* Popup: the same canvas fills the window (the controls bar sits at the bottom). body.pop is set from js/app.js */
+.popbar{display:none}
+body.pop{overflow:hidden}
+body.pop .stages{position:fixed;inset:0;z-index:2000;background:rgba(10,10,25,.95);align-items:center;justify-content:center;padding:12px 12px 84px}
+body.pop .stages figure{flex:0 1 auto;width:100%;display:flex;justify-content:center}
+body.pop .bgbar{display:none}
+body.pop canvas#stage{width:min(100%,calc((100vh - 110px)*var(--ar,1)));width:min(100%,calc((100dvh - 110px)*var(--ar,1)));height:auto;margin:0}
+body.pop .popbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:2001;gap:10px;justify-content:center;padding:14px 12px;background:rgba(10,10,25,.95)}
+.popbar button.b{min-width:96px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
 figcaption{font-size:13px;font-weight:600;color:var(--mute);text-align:center;margin-top:6px}
 figcaption[hidden]{display:none}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px;align-items:center}
@@ -52,7 +63,9 @@ button.b.alt{background:#efecff;color:var(--acc)}
 .pair .grp:first-child{flex:0 1 auto}
 .pair .seg{flex-wrap:nowrap}
 .pair .seg button.b{flex:0 0 auto}
-.pair .grp:first-child .seg button.b{padding:9px 10px}
+.pair>.grp:first-child .seg button.b{padding:9px 10px}
+.stk{display:flex;flex-direction:column;gap:10px}
+.pair .seg.cg{display:grid;grid-template-columns:repeat(2,auto)}   /* Avatar corner: 2x2 grid, arrows match the corners */
 .seg button.b.ic{display:inline-flex;align-items:center;justify-content:center;min-width:38px;padding:7px 8px}
 /* "Pick an avatar" heading with the Female / Male / Both icons on the same line */
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px}
@@ -60,6 +73,10 @@ button.b.alt{background:#efecff;color:var(--acc)}
 .gsel{flex-wrap:nowrap}
 .gsel button.b{flex:0 0 auto}
 .note{font-size:13px;line-height:1.45;color:var(--mute);margin:2px 0 0}
+details.note summary{cursor:pointer;font-weight:600}
+.syn{margin:6px 0 0;padding-left:18px}
+.syn li{margin:3px 0}
+.syn code{background:#efecff;color:var(--acc);border-radius:5px;padding:1px 5px}
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,input:focus-visible,select:focus-visible,label.file:focus-within{outline:3px solid #9a90ff;outline-offset:2px}
 #msg{min-height:24px;color:var(--mute);font-size:14px;margin-top:12px}
